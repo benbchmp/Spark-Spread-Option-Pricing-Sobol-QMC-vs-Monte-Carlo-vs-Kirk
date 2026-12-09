@@ -242,3 +242,7 @@ Premiers constats (à approfondir au QC) :
 2026-12-09 : Étape G en cours : tâche 6/7 QMC Sobol.
 
 2026-12-09 : Étape G en cours : tâche 7/7 protocole de convergence.
+
+2026-12-09 : Fait — tâche 7/7 protocole de convergence (code seul) : `src/convergence.py` (price_with, reference_price, run_convergence, loglog_slope, paths_for_target, summarize, plot_convergence, plot_time_to_accuracy, main), `tests/test_convergence.py` (3 tests) ; commit « feat: convergence protocol » ; suite complète 45 tests verts. Run complet non lancé (décision contrôleur R5). Fig. 4 = RMSE vs temps CPU moyen, log-log. Écart référence − Kirk (strip) ajouté en colonnes du tableau récapitulatif.
+
+2026-12-09 : Étape G : lancer le run complet de convergence synthétique (python -m src.convergence), puis revue finale de branche.
