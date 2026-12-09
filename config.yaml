@@ -1,0 +1,61 @@
+# Single source of truth for all parameters. No magic numbers in src/.
+
+bloomberg:
+  host: localhost
+  port: 8194
+  timeout_ms: 30000
+  max_search_results: 20
+  default_field: PX_LAST
+  periodicity: DAILY
+
+data:
+  tickers_file: data/bloomberg_tickers.csv
+  raw_dir: data/raw
+  processed_dir: data/processed
+  start_date: "2017-01-01"
+  end_date: null            # null = today
+  negative_power_prices: keep_and_shift   # options: keep_and_shift | filter ; see CLAUDE.md §4
+  power_shift_eur_mwh: null # set after inspecting data (min price + margin)
+
+product:
+  heat_rate: 2.0            # H
+  strike_eur_mwh: 3.0       # K
+  n_months: 36
+  valuation_date: null      # null = last data date
+  discount_curve: estr_swap
+
+model:
+  steps_per_year: 52        # weekly grid
+  n_steps: 156              # 3 years x 52
+  harmonics: 2              # annual harmonics in seasonality
+  power_weekday_dummies: true
+  day_count: 365.0
+
+simulation:
+  seed: 20261209
+  antithetic: [false, true]
+
+qmc:
+  scramble: true
+  seed: 20261209
+  bridge: [false, true]
+
+convergence:
+  reference_log2_paths: 21
+  reference_n_scrambles: 4
+  log2_paths_min: 8
+  log2_paths_max: 18
+  n_repetitions: 20
+  rmse_target_eur_mwh: 0.05
+
+sensitivities:
+  strike: [0.0, 3.0, 10.0, 20.0]
+  rho: [0.3, 0.5, 0.7, 0.9]
+  maturity_years: [1, 3, 5]
+  kappa_power_multiplier: [0.5, 1.0, 2.0]
+
+outputs:
+  figures_dir: outputs/figures
+  tables_dir: outputs/tables
+  cache_dir: outputs/cache
+  dpi: 300

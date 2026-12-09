@@ -1,0 +1,18 @@
+# Environment
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Bloomberg data: NEVER push (licence)
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+# Excel files may contain Bloomberg data; only the empty BDH template is versioned
+*.xlsx
+!data/bdh_template.xlsx
+
+# Cache
+outputs/cache/

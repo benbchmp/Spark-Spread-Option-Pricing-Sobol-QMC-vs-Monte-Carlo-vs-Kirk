@@ -1,0 +1,12 @@
+numpy
+pandas
+scipy
+statsmodels
+matplotlib
+pyyaml
+openpyxl
+pytest
+jupyter
+# blpapi is NOT on PyPI. Install it from the Bloomberg index:
+#   python -m pip install --index-url=https://blpapi.bloomberg.com/repository/releases/python/simple/ blpapi
+blpapi

@@ -1,0 +1,12 @@
+series_id,description,usage,ticker,field,frequency,start,status,search_queries
+power_de_da,German power day-ahead baseload (EPEX auction),calibration P,,PX_LAST,DAILY,2017-01-01,TO_SEARCH,EPEX germany day ahead base|germany power day ahead baseload|phelix day base
+gas_ttf_da,TTF gas day-ahead / spot,calibration G,,PX_LAST,DAILY,2017-01-01,TO_SEARCH,TTF day ahead|TTF spot|dutch TTF natural gas day ahead
+power_de_cal1,German power baseload Cal+1 (EEX),forward level P,,PX_LAST,DAILY,2017-01-01,TO_SEARCH,EEX german power base year|phelix DE base cal
+power_de_cal2,German power baseload Cal+2 (EEX),forward level P,,PX_LAST,DAILY,2017-01-01,TO_SEARCH,EEX german power base year
+power_de_cal3,German power baseload Cal+3 (EEX),forward level P,,PX_LAST,DAILY,2017-01-01,TO_SEARCH,EEX german power base year
+gas_ttf_cal1,TTF Cal+1 (ICE Endex),forward level G,,PX_LAST,DAILY,2017-01-01,TO_SEARCH,ICE endex TTF calendar year|dutch TTF natural gas year
+gas_ttf_cal2,TTF Cal+2 (ICE Endex),forward level G,,PX_LAST,DAILY,2017-01-01,TO_SEARCH,ICE endex TTF calendar year
+gas_ttf_cal3,TTF Cal+3 (ICE Endex),forward level G,,PX_LAST,DAILY,2017-01-01,TO_SEARCH,ICE endex TTF calendar year
+estr_on,Euro short-term rate (ESTR),discounting,,PX_LAST,DAILY,2019-10-01,TO_SEARCH,euro short term rate|ESTR
+eur_ois_curve,EUR ESTR OIS swap curve 1Y-5Y,discounting,,PX_LAST,DAILY,2019-10-01,TO_SEARCH,EUR ESTR OIS swap|euro OIS swap
+eua_dec,EUA December future (optional),context / clean spread,,PX_LAST,DAILY,2017-01-01,TO_SEARCH,EUA december future|ICE EUA futures
