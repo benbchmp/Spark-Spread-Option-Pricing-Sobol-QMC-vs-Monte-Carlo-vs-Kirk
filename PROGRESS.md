@@ -2,7 +2,7 @@
 
 > Append-only log. Never delete history; add new entries.
 
-Dernière mise à jour : 2026-12-09 16:30
+Dernière mise à jour : 2026-12-09 16:50
 
 ## Statut global
 
@@ -19,7 +19,7 @@ Dernière mise à jour : 2026-12-09 16:30
 - [ ] Connexion Desktop API localhost:8194 fonctionnelle
 - [ ] Recherche des tickers via //blp/instruments + champs de référence
 - [ ] Validation des tickers par Ben
-- [ ] `src/data_loader.py` (téléchargement unique/jour, logs)
+- [x] `src/data_loader.py` (téléchargement unique/jour, logs, lecture API ou export BDH)
 - [ ] Extraction des historiques 2017 → aujourd'hui
 - [ ] Contrôle qualité (trous, prix négatifs, rolls) + notebook 01_data
 
@@ -59,7 +59,8 @@ Dernière mise à jour : 2026-12-09 16:30
 
 - 2026-12-09 — Scaffold initial : `CLAUDE.md`, `PROGRESS.md`, `README.md`, `config.yaml`, `requirements.txt`,
   `.gitignore`, `data/bloomberg_tickers.csv`, `src/bbg.py`, `src/search_tickers.py`, `src/make_bdh_template.py`,
-  stubs `src/*.py`, notebooks 01–05, `data/bdh_template.xlsx`. Commit : voir `git log` (« chore: project scaffold »).
+  stubs `src/*.py`, notebooks 01–05, `data/bdh_template.xlsx`. Commit : `8231469` (« chore: project scaffold »).
+- 2026-12-09 — `src/data_loader.py` : téléchargement des tickers VALIDATED, un CSV par série et par jour, `load_series` commun aux modes A et B.
 
 ## Résultats chiffrés obtenus
 
@@ -78,6 +79,8 @@ _(aucune — aucune requête d'historique lancée)_
 
 ## Problèmes ouverts / questions pour Ben
 
+0. 2026-12-09 — Ben : pas de Bloomberg sur ce PC ; le framework est construit ici, la recherche de tickers et l'extraction se feront sur un autre PC équipé du Terminal. Push initial en attente d'authentification GitHub.
+
 1. **API Bloomberg indisponible** : `bbcomm.exe` tourne (PID 39032) mais n'écoute pas sur 127.0.0.1:8194
    (`connect event failed`, IO_ERROR code 8). À vérifier : Terminal connecté (login), `WAPI <GO>` → API activée,
    redémarrage de bbcomm (fermer le Terminal, relancer) ou outil « Bloomberg API Diagnostics ».
@@ -87,4 +90,4 @@ _(aucune — aucune requête d'historique lancée)_
 
 ## Prochaine action exacte
 
-Rétablir la Desktop API (localhost:8194), puis lancer `python -m src.search_tickers` et soumettre le tableau des candidats à Ben.
+Sur le PC Bloomberg : `git pull`, créer le venv, lancer `python -m src.search_tickers`, puis soumettre `outputs/cache/ticker_candidates.csv` à la validation.
