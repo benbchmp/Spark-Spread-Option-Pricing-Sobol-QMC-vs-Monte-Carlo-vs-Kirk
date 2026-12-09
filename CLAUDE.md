@@ -112,12 +112,12 @@ Per month m with maturity T_m:
 
 | Data | Use | Bloomberg ticker | Field | Freq | Period | Status |
 |---|---|---|---|---|---|---|
-| German power day-ahead baseload (EPEX auction) | calibration κ_P, σ_P, seasonality | TBD | PX_LAST | daily | 2017→today | À CONFIRMER |
-| TTF day-ahead / spot | calibration κ_G, σ_G, ρ | TBD | PX_LAST | daily | 2017→today | À CONFIRMER |
-| DE power Cal+1, Cal+2, Cal+3 (EEX) | forward level | TBD | PX_LAST | daily | last date (+history) | À CONFIRMER |
-| TTF Cal+1, Cal+2, Cal+3 (ICE Endex) | forward level | TBD | PX_LAST | daily | last date (+history) | À CONFIRMER |
-| €STR overnight | discounting (short end) | TBD | PX_LAST | daily | last date | À CONFIRMER |
-| EUR swap curve (€STR OIS 1Y–5Y) | discounting | TBD | PX_LAST | daily | last date | À CONFIRMER |
+| German power day-ahead baseload (EPEX auction) | calibration κ_P, σ_P, seasonality | LPXBHRBS Index | PX_LAST | daily | 2017→today | VALIDATED |
+| TTF day-ahead / spot | calibration κ_G, σ_G, ρ | EEDATTF1 Index | PX_LAST | daily | 2017→today | VALIDATED |
+| DE power Cal+1, Cal+2, Cal+3 (EEX) | forward level | ELGBYR1/2/3 Index (rolling) | PX_LAST | daily | 2017→today | VALIDATED |
+| TTF Cal+1, Cal+2, Cal+3 (ICE Endex) | forward level | TTFGCY1/2/3 Index (rolling) | PX_LAST | daily | 2017→today | VALIDATED |
+| €STR overnight | discounting (short end) | ESTRON Index | PX_LAST | daily | 2019-10→today | VALIDATED |
+| EUR swap curve (€STR OIS 1Y–5Y) | discounting | EESWE1…5 Curncy (series eur_ois_1y…5y) | PX_LAST | daily | 2019-10→today | VALIDATED |
 | EUA Dec (optional) | context / clean spread | TBD | PX_LAST | daily | 2017→today | À CONFIRMER |
 
 Rules:

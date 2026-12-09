@@ -2,11 +2,13 @@
 
 > Append-only log. Never delete history; add new entries.
 
-Dernière mise à jour : 2026-12-09 17:30
+Dernière mise à jour : 2026-12-09 18:30
 
 ## Statut global
 
-Étape en cours : **1 / 8 — Collecte** (framework prêt ; recherche des tickers à lancer sur le PC Bloomberg, voir PASSATION). Avancement estimé : **5 %**.
+Étape en cours : **1 / 8 — Collecte** : tickers validés et historiques extraits (2026-12-09) ; reste le contrôle qualité (notebook 01). Avancement estimé : **12 %**.
+
+> Note 2026-12-09 18:30 : sur le PC Bloomberg, les étapes A → F de la PASSATION sont faites (voir « Fait » et « Données extraites »). Repo local : `C:/Users/benjamin.beauchamp/projet_8`. Prochaine action : en bas de fichier.
 
 ## ⚠️ PASSATION — À LIRE EN PREMIER (ajouté 2026-12-09 17:00)
 
@@ -105,11 +107,11 @@ fichier append-only (ne rien supprimer, ajouter).
 - [x] `src/bbg.py` (search_instruments, ref, hist)
 - [x] `src/search_tickers.py`, `data/bloomberg_tickers.csv` (séries + requêtes de recherche)
 - [x] `src/make_bdh_template.py` + `data/bdh_template.xlsx` (mode B)
-- [ ] Connexion Desktop API localhost:8194 fonctionnelle
-- [ ] Recherche des tickers via //blp/instruments + champs de référence
-- [ ] Validation des tickers par Ben
+- [x] Connexion Desktop API localhost:8194 fonctionnelle (testée 2026-12-09, PC Bloomberg)
+- [x] Recherche des tickers via //blp/instruments + champs de référence (2026-12-09)
+- [x] Validation des tickers par Ben (2026-12-09)
 - [x] `src/data_loader.py` (téléchargement unique/jour, logs, lecture API ou export BDH)
-- [ ] Extraction des historiques 2017 → aujourd'hui
+- [x] Extraction des historiques 2017 → aujourd'hui (2026-12-09, 14 séries, voir « Données extraites »)
 - [ ] Contrôle qualité (trous, prix négatifs, rolls) + notebook 01_data
 
 ### 2. Calibration
@@ -153,13 +155,42 @@ fichier append-only (ne rien supprimer, ajouter).
 - 2026-12-09 — Section PASSATION ajoutée en tête de ce fichier pour la reprise sur le PC Bloomberg.
 - 2026-12-09 — Plan du moteur de pricing synthétique : `docs/superpowers/plans/2026-12-09-pricing-engine-synthetic.md` (commit `74a3ddc`). Exécution prévue sur le PC Bloomberg en subagent-driven (PASSATION, étape G).
 
+- 2026-12-09 18:00 — PC Bloomberg, étapes A–C : repo cloné dans `projet_8`, venv + blpapi OK, API OK. Bug corrigé dans `src/search_tickers.py` :
+  les hits `XXX<cmdty>` étaient passés tels quels à `ref` (tout renvoyait « Unknown/Invalid Security ») ; ajout de `to_ref_ticker` + `tests/test_search_tickers.py`.
+  Candidats vérifiés par `ref` et présentés à Ben (tableau repris dans « Données extraites »).
+- 2026-12-09 18:30 — Ben a validé les tickers. `data/bloomberg_tickers.csv` : 14 séries VALIDATED ; courbe OIS éclatée en
+  `eur_ois_1y` … `eur_ois_5y` (un ticker par ligne, format attendu par le loader) ; `eua_dec` reste À CONFIRMER (optionnel, non extrait).
+  Étape F : `python -m src.data_loader` → 14 CSV dans `data/raw/` (git-ignorés, vérifié par `git check-ignore`).
+  Identité git locale = celle des commits précédents. Commit « data: validated Bloomberg tickers ».
+  Tickers candidats vérifiés par `ref` (voir message à Ben) ; **rien validé**, `data/bloomberg_tickers.csv` inchangé. Pas encore committé (identité git vide sur ce PC).
+
 ## Résultats chiffrés obtenus
 
 _(aucun pour l'instant)_
 
 ## Données extraites
 
-_(aucune — aucune requête d'historique lancée)_
+Extraction du 2026-12-09 (`data/raw/<series_id>_20261209.csv`, colonnes `date,PX_LAST`, jours de cotation réels) :
+
+| series_id | ticker | NAME (Bloomberg) | période | n_obs | manquants |
+|---|---|---|---|---|---|
+| power_de_da | LPXBHRBS Index | EPEX Spot Germany Day-Ahead Auction (base) | 2017-01-01 → 2026-12-09 | 3630 | 0 |
+| gas_ttf_da | EEDATTF1 Index | PEGAS TTF Spot Day-Ahead | 2017-01-01 → 2026-12-09 | 2958 | 0 |
+| power_de_cal1 | ELGBYR1 Index | Germany Power Baseload Forward Year (glissant) | 2017-01-02 → 2026-12-09 | 2590 | 0 |
+| power_de_cal2 | ELGBYR2 Index | idem Cal+2 | 2017-01-02 → 2026-12-09 | 2592 | 0 |
+| power_de_cal3 | ELGBYR3 Index | idem Cal+3 | 2017-01-02 → 2026-12-09 | 2593 | 0 |
+| gas_ttf_cal1 | TTFGCY1 Index | Netherlands TTF Natural Gas Forward Year (glissant) | 2017-01-03 → 2026-12-09 | 2584 | 0 |
+| gas_ttf_cal2 | TTFGCY2 Index | idem Cal+2 | 2017-01-02 → 2026-12-09 | 2587 | 0 |
+| gas_ttf_cal3 | TTFGCY3 Index | idem Cal+3 | 2017-01-02 → 2026-12-09 | 2587 | 0 |
+| estr_on | ESTRON Index | ESTR Volume Weighted Trimmed Mean | 2019-10-01 → 2026-12-08 | 1842 | 0 |
+| eur_ois_1y…5y | EESWE1…5 Curncy | EUR SWAP (ESTR) 1Y…5Y | 2019-10-01 → 2026-12-09 | 1831–1852 | 0 |
+
+Premiers constats (à approfondir au QC) :
+- power_de_da : min −53.87, max 699.44, dernier 181.11 €/MWh ; **28 jours ≤ 0 (0.77 %)** → argument pour `keep_and_shift`.
+- gas_ttf_da : min 3.00, max 305.00, dernier 75.70 ; 2958 obs vs 3630 pour l'électricité (pas de cotation séparée le week-end) → alignement des dates à traiter.
+- Cal+1 au 2026-12-09 : DE 140.12, TTF 62.66 €/MWh ; courbe TTF Cal très pentue (Cal+2 ≈ 39, Cal+3 ≈ 28.5) — à vérifier au QC. Génériques glissants : sauts au roll de janvier à contrôler.
+- Taux au 2026-12-09 : €STR 2.446 %, OIS 1Y–5Y ≈ 2.90–2.91 %.
+- Candidats écartés (pour mémoire) : EXAPBDHD (EXAA DE DA), TTFGDAHD (TTF DA), contrats datés ELGBY 27/28/29 et TTFGY 27/28/29 ; EUA : ICEDEU3 Index ou UKO<n> Comdty.
 
 ## Décisions prises
 
@@ -168,11 +199,15 @@ _(aucune — aucune requête d'historique lancée)_
 - 2026-12-09 — BDH du mode B avec `Days=T` (jours de cotation réels, pas de remplissage artificiel).
 - 2026-12-09 — Proposition par défaut (à valider) : prix négatifs de l'électricité traités par shift `ln(P + c)`.
 
+- 2026-12-09 — Tickers validés par Ben ; génériques glissants (ELGBYR<n>, TTFGCY<n>) préférés aux contrats datés.
+- 2026-12-09 — Courbe OIS stockée en 5 séries `eur_ois_<n>y` ; EUA non extrait (optionnel, À CONFIRMER).
+- 2026-12-09 — `src/search_tickers.py` : conversion `XXX<cmdty>` → `XXX Comdty` avant `ref` (`to_ref_ticker`).
+
 ## Problèmes ouverts / questions pour Ben
 
 0. 2026-12-09 — Ben : pas de Bloomberg sur ce PC ; le framework est construit ici, la recherche de tickers et l'extraction se feront sur un autre PC équipé du Terminal. Push initial en attente d'authentification GitHub.
 
-1. **API Bloomberg indisponible** : `bbcomm.exe` tourne (PID 39032) mais n'écoute pas sur 127.0.0.1:8194
+1. ~~API Bloomberg indisponible~~ — résolu sur le PC Bloomberg (2026-12-09). Diagnostic historique du 1er PC : `bbcomm.exe` tourne (PID 39032) mais n'écoute pas sur 127.0.0.1:8194
    (`connect event failed`, IO_ERROR code 8). À vérifier : Terminal connecté (login), `WAPI <GO>` → API activée,
    redémarrage de bbcomm (fermer le Terminal, relancer) ou outil « Bloomberg API Diagnostics ».
 2. Définition de P_m / G_m : moyenne mensuelle des prix simulés ou prix à la fin du mois ?
@@ -181,4 +216,4 @@ _(aucune — aucune requête d'historique lancée)_
 
 ## Prochaine action exacte
 
-Sur le PC Bloomberg : suivre la section PASSATION, étapes A → D (vérif repo/venv, test API, `python -m src.search_tickers`, tableau des tickers à Ben), puis étape G (plan de pricing en subagent-driven) sur OK de Ben.
+2026-12-09 18:30 : (1) proposer à Ben le plan du contrôle qualité `notebooks/01_data.ipynb` (trous, prix négatifs, rolls des génériques Cal, alignement power 7j/7 vs gaz jours ouvrés, figure 1) et attendre son OK ; (2) sur son OK, lancer l'étape G (plan `docs/superpowers/plans/2026-12-09-pricing-engine-synthetic.md`, subagent-driven), indépendante des données. Historique : suivre la section PASSATION, étapes A → D (vérif repo/venv, test API, `python -m src.search_tickers`, tableau des tickers à Ben), puis étape G (plan de pricing en subagent-driven) sur OK de Ben.
