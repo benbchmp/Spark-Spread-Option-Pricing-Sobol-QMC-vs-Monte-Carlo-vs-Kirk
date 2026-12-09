@@ -299,3 +299,5 @@ Premiers constats (extraction) :
 2026-12-09 : Fait — run complet de convergence synthétique (commit « feat: convergence protocol with synthetic results »). Prochaine action : revue finale de la branche `feat/pricing-engine`, fusion dans `main`, puis questions à Ben (divergences QMC, fixing, prix négatifs, actualisation, profil saisonnier) avant la Calibration.
 
 2026-12-09 20:30 : Étape G terminée et fusionnée dans `main`. Prochaine action : écrire le plan de Calibration (`src/seasonality.py`, `src/calibration.py` : saisonnalité + AR(1) → κ, σ, ρ avec erreurs standard ; profil mensuel médian ; forwards mensuels = Cal × profil ; courbe €STR/OIS ; spec calibrée) en y intégrant les 4 points mineurs R7, puis le soumettre à Ben avant exécution.
+
+2026-12-09 21:00 : Fait — plan de Calibration rédigé (`docs/superpowers/plans/2026-12-09-calibration.md` : 5 tâches, décisions 1–9 dont shift c = 60, paires AR(1) à un jour, bootstrap OIS Act/360, points R7). Prochaine action : validation du plan par Ben (notamment c = 60 et traitement des week-ends gaz), puis exécution subagent-driven dans un worktree.
