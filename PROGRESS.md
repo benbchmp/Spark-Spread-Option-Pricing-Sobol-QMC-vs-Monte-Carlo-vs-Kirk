@@ -177,6 +177,17 @@ _(aucun pour l'instant)_
 
 - 2026-12-09 — *paramètres synthétiques* : MC, 6 mois, K=0, 200000 chemins, seed 20261209 : prix 135.970 ± 0.151 (MC simple), 135.941 ± 0.071 (antithétique) ; Kirk/Margrabe = 135.915 (écart < 1 SE dans les deux cas).
 
+- 2026-12-09 — *paramètres synthétiques* — protocole de convergence complet (strip 36 mois, K = 3, H = 2 ;
+  référence QMC + pont 2^21 × 4 brouillages ; N = 2^8…2^18 ; R = 20) :
+  référence = 732.824 €/MWh (strip) ; Kirk strip = 732.749 ; référence − Kirk = +0.076 (≈ 1e-4 relatif).
+  Pentes log-log RMSE : MC −0.48, MC antithétique −0.53, QMC −0.61, QMC + pont −0.68.
+  N pour RMSE ≤ 0.05 : QMC ≈ 99 000 (≈ 3.2 s), QMC + pont ≈ 73 000 (≈ 3.2 s) ; MC et MC antithétique : non atteint à 2^18
+  (RMSE 0.377 et 0.101). Tables `outputs/tables/convergence_*_synthetic.csv`, figures 3–4 `*_synthetic.png`.
+  ⚠️ Divergences signalées à Ben (non retouchées) : (1) pentes QMC loin de −1 (dimension 312, κ_P = 20 → dimension
+  effective élevée, payoff = somme de 36 fixings) ; (2) plancher RMSE ≈ 0.02–0.04 à 2^17–2^18 (QMC sans pont remonte
+  à 2^18) : probablement l'erreur propre de la référence (4 brouillages), non mesurée dans le tableau ;
+  (3) à temps égal le pont n'apporte rien (plus de points nécessaires sans pont, mais chaque point plus rapide).
+
 ## Données extraites
 
 Extraction du 2026-12-09 (`data/raw/<series_id>_20261209.csv`, colonnes `date,PX_LAST`, jours de cotation réels) :
@@ -246,3 +257,5 @@ Premiers constats (à approfondir au QC) :
 2026-12-09 : Fait — tâche 7/7 protocole de convergence (code seul) : `src/convergence.py` (price_with, reference_price, run_convergence, loglog_slope, paths_for_target, summarize, plot_convergence, plot_time_to_accuracy, main), `tests/test_convergence.py` (3 tests) ; commit « feat: convergence protocol » ; suite complète 45 tests verts. Run complet non lancé (décision contrôleur R5). Fig. 4 = RMSE vs temps CPU moyen, log-log. Écart référence − Kirk (strip) ajouté en colonnes du tableau récapitulatif.
 
 2026-12-09 : Étape G : lancer le run complet de convergence synthétique (python -m src.convergence), puis revue finale de branche.
+
+2026-12-09 : Fait — run complet de convergence synthétique (commit « feat: convergence protocol with synthetic results »). Prochaine action : revue finale de la branche `feat/pricing-engine`, fusion dans `main`, puis questions à Ben (divergences QMC, fixing, prix négatifs, actualisation, profil saisonnier) avant la Calibration.
