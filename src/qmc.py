@@ -49,7 +49,10 @@ def price_qmc(spec: StripSpec, n_paths: int, seed: int | np.random.SeedSequence,
     start = time.perf_counter()
     if n_paths < 1 or n_paths & (n_paths - 1):
         raise ValueError(f"Sobol needs n_paths to be a power of 2, got {n_paths}")
-    children = np.random.SeedSequence(seed).spawn(n_scrambles)
+    if n_scrambles < 1:
+        raise ValueError(f"n_scrambles must be >= 1, got {n_scrambles}")
+    ss = seed if isinstance(seed, np.random.SeedSequence) else np.random.SeedSequence(seed)
+    children = ss.spawn(n_scrambles)
     means = np.array([_one_scramble(spec, n_paths, c, bridge, batch_log2, clip_eps)
                       for c in children])
     stderr = float(means.std(ddof=1) / np.sqrt(n_scrambles)) if n_scrambles > 1 else float("nan")

@@ -34,3 +34,16 @@ def test_qmc_matches_kirk_at_zero_strike(cfg, bridge):
     s = synthetic_spec(cfg, n_months=cfg["tests"]["n_months_small"], strike=0.0)
     r = price_qmc(s, 2**14, cfg["qmc"]["seed"], bridge, 14, cfg["qmc"]["clip_eps"], n_scrambles=8)
     assert abs(r.price - kirk_strip(s).sum()) < cfg["tests"]["n_sigma"] * r.stderr + 1e-3
+
+
+def test_seedsequence_seed_equals_int_seed(cfg):
+    s = synthetic_spec(cfg, n_months=cfg["tests"]["n_months_small"])
+    a = price_qmc(s, 2**8, 5, True, 8, 1e-12, n_scrambles=2)
+    b = price_qmc(s, 2**8, np.random.SeedSequence(5), True, 8, 1e-12, n_scrambles=2)
+    assert a.price == b.price
+
+
+def test_requires_positive_scrambles(cfg):
+    s = synthetic_spec(cfg, n_months=cfg["tests"]["n_months_small"])
+    with pytest.raises(ValueError):
+        price_qmc(s, 2**8, 5, True, 8, 1e-12, n_scrambles=0)
