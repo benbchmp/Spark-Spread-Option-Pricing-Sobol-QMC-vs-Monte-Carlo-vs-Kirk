@@ -44,7 +44,14 @@ def reference_price(spec: StripSpec, cfg: dict) -> PriceResult:
 
 def run_convergence(spec: StripSpec, cfg: dict, log2_paths: list[int],
                     n_repetitions: int) -> pd.DataFrame:
-    """Price every method at every N, n_repetitions independent times (one seed child each)."""
+    """Price every method at every N, n_repetitions independent times (one seed child each).
+
+    Seed pairing: repetition r uses the r-th child of SeedSequence(simulation.seed) for both
+    mc and mc_antithetic, and the r-th child of SeedSequence(qmc.seed) for both qmc and
+    qmc_bridge (common random numbers within each family, for paired comparison). The same
+    child is reused at every N. The two families are not claimed to be independent of each
+    other: they are independent only if the two config seeds differ.
+    """
     rows = []
     for method in METHODS:
         key = "simulation" if method.startswith("mc") else "qmc"
