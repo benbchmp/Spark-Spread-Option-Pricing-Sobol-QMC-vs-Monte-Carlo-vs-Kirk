@@ -164,6 +164,7 @@ fichier append-only (ne rien supprimer, ajouter).
   Identité git locale = celle des commits précédents. Commit « data: validated Bloomberg tickers ».
   Tickers candidats vérifiés par `ref` (voir message à Ben) ; **rien validé**, `data/bloomberg_tickers.csv` inchangé. Pas encore committé (identité git vide sur ce PC).
 - 2026-12-09 — Étape G, tâche 1/7 : `src/config.py` (`load_config` partagé, remplace les copies locales de `search_tickers`, `data_loader`, `make_bdh_template`), `src/models.py` (OU 2 facteurs, simulation exacte, `simulate_factors`), `tests/conftest.py`, `tests/test_models.py`, `config.yaml` (sections `product.fixing`, `simulation.batch_log2`, `qmc.clip_eps`, `synthetic`, `tests` ; `model.n_steps` supprimé). Commit « feat: exact two-factor OU model and shared config loader ».
+2026-12-09 : Fait — tâche 3/7 produit, grille, marché synthétique : `src/payoff.py` (StripSpec, PriceResult, spread_payoff, prices_from_factors, strip_values, kirk_strip), `src/synthetic.py` (synthetic_spec), `tests/test_payoff.py` (4 tests) ; commit « feat: strip product, grid and synthetic market ». Maturités T_m = temps du dernier pas de grille du mois (cohérent MC/Kirk).
 
 ## Résultats chiffrés obtenus
 
@@ -228,3 +229,4 @@ Premiers constats (à approfondir au QC) :
 
 2026-12-09 : Fait — tâche 2/7 Kirk et Margrabe : `src/kirk.py` (margrabe_price, kirk_price, ou_effective_moments), `tests/test_kirk.py` (6 tests) ; commit « feat: Kirk and Margrabe with OU effective moments » ; suite complète 14 tests verts.
 2026-12-09 : Étape G en cours : tâche 3/7 produit/grille.
+2026-12-09 : Étape G en cours : tâche 4/7 Monte Carlo.
