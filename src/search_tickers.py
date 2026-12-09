@@ -9,17 +9,11 @@ import re
 from pathlib import Path
 
 import pandas as pd
-import yaml
 
 from src import bbg
+from src.config import load_config
 
 REF_FIELDS = ["NAME", "SECURITY_DES", "EXCH_CODE", "CRNCY", "FUT_CONT_SIZE", "QUOTE_UNITS", "PX_LAST"]
-
-
-def load_config(path: str = "config.yaml") -> dict:
-    """Load the project configuration."""
-    with open(path, encoding="utf-8") as fh:
-        return yaml.safe_load(fh)
 
 
 YELLOW_KEYS = {"cmdty": "Comdty", "curncy": "Curncy", "govt": "Govt", "mtge": "Mtge", "muni": "Muni",

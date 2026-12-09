@@ -23,10 +23,10 @@ product:
   n_months: 36
   valuation_date: null      # null = last data date
   discount_curve: estr_swap
+  fixing: month_end          # month_end | monthly_mean (open question to Ben)
 
 model:
   steps_per_year: 52        # weekly grid
-  n_steps: 156              # 3 years x 52
   harmonics: 2              # annual harmonics in seasonality
   power_weekday_dummies: true
   day_count: 365.0
@@ -34,11 +34,13 @@ model:
 simulation:
   seed: 20261209
   antithetic: [false, true]
+  batch_log2: 15
 
 qmc:
   scramble: true
   seed: 20261209
   bridge: [false, true]
+  clip_eps: 1.0e-12
 
 convergence:
   reference_log2_paths: 21
@@ -59,3 +61,14 @@ outputs:
   tables_dir: outputs/tables
   cache_dir: outputs/cache
   dpi: 300
+
+synthetic:                    # placeholder parameters until calibration (Task "Calibration")
+  power: {kappa: 20.0, sigma: 2.0, forward: 90.0}
+  gas:   {kappa: 3.0,  sigma: 0.6, forward: 35.0}
+  rho: 0.5
+  rate: 0.02
+
+tests:
+  n_paths_mc: 200000
+  n_sigma: 3.0
+  n_months_small: 6

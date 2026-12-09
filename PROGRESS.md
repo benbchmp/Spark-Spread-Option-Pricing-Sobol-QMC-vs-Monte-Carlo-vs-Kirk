@@ -163,6 +163,7 @@ fichier append-only (ne rien supprimer, ajouter).
   Étape F : `python -m src.data_loader` → 14 CSV dans `data/raw/` (git-ignorés, vérifié par `git check-ignore`).
   Identité git locale = celle des commits précédents. Commit « data: validated Bloomberg tickers ».
   Tickers candidats vérifiés par `ref` (voir message à Ben) ; **rien validé**, `data/bloomberg_tickers.csv` inchangé. Pas encore committé (identité git vide sur ce PC).
+- 2026-12-09 — Étape G, tâche 1/7 : `src/config.py` (`load_config` partagé, remplace les copies locales de `search_tickers`, `data_loader`, `make_bdh_template`), `src/models.py` (OU 2 facteurs, simulation exacte, `simulate_factors`), `tests/conftest.py`, `tests/test_models.py`, `config.yaml` (sections `product.fixing`, `simulation.batch_log2`, `qmc.clip_eps`, `synthetic`, `tests` ; `model.n_steps` supprimé). Commit « feat: exact two-factor OU model and shared config loader ».
 
 ## Résultats chiffrés obtenus
 
@@ -202,6 +203,11 @@ Premiers constats (à approfondir au QC) :
 - 2026-12-09 — Tickers validés par Ben ; génériques glissants (ELGBYR<n>, TTFGCY<n>) préférés aux contrats datés.
 - 2026-12-09 — Courbe OIS stockée en 5 séries `eur_ois_<n>y` ; EUA non extrait (optionnel, À CONFIRMER).
 - 2026-12-09 — `src/search_tickers.py` : conversion `XXX<cmdty>` → `XXX Comdty` avant `ref` (`to_ref_ticker`).
+- 2026-12-09 — Plan pricing (1) : le pont brownien alimente l'OU exact avec ΔW/sqrt(dt) (z iid N(0,1) par pas).
+- 2026-12-09 — Plan pricing (2) : fixing par défaut `month_end` (`product.fixing`) ; question ouverte pour Ben (moyenne mensuelle vs fin de mois).
+- 2026-12-09 — Plan pricing (3) : grille n_steps = steps_per_year × n_months / 12, `model.n_steps` supprimé ; mois du pas k = (12k−1)//steps_per_year.
+- 2026-12-09 — Plan pricing (4) : actualisation synthétique à taux plat `synthetic.rate`, paiement à T_m.
+- 2026-12-09 — Plan pricing (5) : lots de 2**`simulation.batch_log2` chemins ; lots QMC = tirages consécutifs du même moteur Sobol.
 
 ## Problèmes ouverts / questions pour Ben
 
@@ -217,3 +223,5 @@ Premiers constats (à approfondir au QC) :
 ## Prochaine action exacte
 
 2026-12-09 18:30 : (1) proposer à Ben le plan du contrôle qualité `notebooks/01_data.ipynb` (trous, prix négatifs, rolls des génériques Cal, alignement power 7j/7 vs gaz jours ouvrés, figure 1) et attendre son OK ; (2) sur son OK, lancer l'étape G (plan `docs/superpowers/plans/2026-12-09-pricing-engine-synthetic.md`, subagent-driven), indépendante des données. Historique : suivre la section PASSATION, étapes A → D (vérif repo/venv, test API, `python -m src.search_tickers`, tableau des tickers à Ben), puis étape G (plan de pricing en subagent-driven) sur OK de Ben.
+
+2026-12-09 : Étape G en cours : tâche 2/7 Kirk.
