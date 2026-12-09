@@ -16,6 +16,8 @@ data:
   end_date: null            # null = today
   negative_power_prices: keep_and_shift   # options: keep_and_shift | filter ; see CLAUDE.md §4
   power_shift_eur_mwh: null # set after inspecting data (min price + margin)
+  qc_max_gap_days: 5        # data quality: flag holes longer than this (calendar days)
+  qc_jump_log_return: 0.3   # data quality: flag |daily log-return| above this
 
 product:
   heat_rate: 2.0            # H

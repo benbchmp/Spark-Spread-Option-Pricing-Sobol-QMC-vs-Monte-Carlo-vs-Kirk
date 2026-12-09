@@ -2,7 +2,7 @@
 
 > Append-only log. Never delete history; add new entries.
 
-Dernière mise à jour : 2026-12-09 18:30
+Dernière mise à jour : 2026-12-09 19:00
 
 ## Statut global
 
@@ -112,7 +112,7 @@ fichier append-only (ne rien supprimer, ajouter).
 - [x] Validation des tickers par Ben (2026-12-09)
 - [x] `src/data_loader.py` (téléchargement unique/jour, logs, lecture API ou export BDH)
 - [x] Extraction des historiques 2017 → aujourd'hui (2026-12-09, 14 séries, voir « Données extraites »)
-- [ ] Contrôle qualité (trous, prix négatifs, rolls) + notebook 01_data
+- [x] Contrôle qualité (trous, prix négatifs, rolls) + notebook 01_data (2026-12-09, figure 1)
 
 ### 2. Calibration
 - [ ] Saisonnalité (harmoniques + dummies jour de semaine)
@@ -164,6 +164,14 @@ fichier append-only (ne rien supprimer, ajouter).
   Identité git locale = celle des commits précédents. Commit « data: validated Bloomberg tickers ».
   Tickers candidats vérifiés par `ref` (voir message à Ben) ; **rien validé**, `data/bloomberg_tickers.csv` inchangé. Pas encore committé (identité git vide sur ce PC).
 
+- 2026-12-09 19:00 — Contrôle qualité (sur `main`) : `src/data_quality.py` (coverage, large_gaps, log_return_jumps,
+  year_turn_jumps, alignment, monthly_profile) + `tests/test_data_quality.py` (6 tests, données synthétiques) ;
+  `notebooks/01_data.ipynb` exécuté → `outputs/tables/data_quality_summary.csv`, `outputs/figures/fig1_series_seasonality.png`.
+  Seuils dans `config.yaml` (`data.qc_max_gap_days = 5`, `data.qc_jump_log_return = 0.3`). Commit « feat: data quality checks and figure 1 ».
+- 2026-12-09 — Étape G lancée en parallèle (subagent-driven) dans le worktree `C:/Users/benjamin.beauchamp/projet_8-pricing`,
+  branche `feat/pricing-engine` (poussée sur origin). Registre SDD : `.superpowers/sdd/2026-12-09-pricing-engine-synthetic/progress.md`
+  dans ce worktree (non versionné). La branche sera fusionnée dans `main` à la fin (conflits PROGRESS.md append-only à résoudre).
+
 ## Résultats chiffrés obtenus
 
 _(aucun pour l'instant)_
@@ -185,7 +193,21 @@ Extraction du 2026-12-09 (`data/raw/<series_id>_20261209.csv`, colonnes `date,PX
 | estr_on | ESTRON Index | ESTR Volume Weighted Trimmed Mean | 2019-10-01 → 2026-12-08 | 1842 | 0 |
 | eur_ois_1y…5y | EESWE1…5 Curncy | EUR SWAP (ESTR) 1Y…5Y | 2019-10-01 → 2026-12-09 | 1831–1852 | 0 |
 
-Premiers constats (à approfondir au QC) :
+Contrôle qualité (notebook 01, 2026-12-09) :
+- Trous : aucun > 5 jours sauf swaps €STR 3Y–5Y (oct. 2019, Noël 2025) — sans impact (seul le dernier point sert).
+- Électricité DA : 28 jours ≤ 0 (0.77 %), répartis 2017–2026 (max 8 en 2020), min −53.87 ; |Δln P| médian 0.158/jour,
+  1031 jours avec |Δln P| > 0.3 (volatilité journalière très forte, effets week-end → dummies jour de semaine indispensables).
+- Gaz DA : |Δln G| médian 0.023/jour ; 22 sauts > 0.3 (mars 2018 « Beast from the East », crise 2021–2022), réels.
+- Alignement : 2958 dates gaz toutes incluses dans les 3630 dates électricité ; 672 dates électricité seules, 99.85 % le week-end.
+  Le gaz a des points week-end certaines années seulement (198 samedis, 168 dimanches) → ρ calculé sur dates communes.
+- Rolls des génériques Cal (ELGBYR<n>, TTFGCY<n>) : au 1er jour ouvré de janvier ; sauts modérés sauf 2022–2023
+  (DE Cal+1 −49 % en janv. 2022, backwardation de crise). Sans impact : seul le niveau à la date de valorisation est utilisé.
+- Profil saisonnier mensuel (moyenne 1) — électricité : J 1.04, F 0.92, M 0.85, A 0.75, M 0.78, J 0.89, J 0.97, A 1.10,
+  S 1.14, O 1.03, N 1.28, D 1.27 ; gaz : 1.03, 0.95, 0.94, 0.85, 0.80, 0.82, 0.88, 1.02, 1.12, 1.14, 1.20, 1.26.
+  Profil influencé par la hausse de 2021–2022 (ratio mensuel/annuel par année, puis moyenne) — à discuter avant calibration
+  (option : exclure 2021–2022 ou utiliser la médiane).
+
+Premiers constats (extraction) :
 - power_de_da : min −53.87, max 699.44, dernier 181.11 €/MWh ; **28 jours ≤ 0 (0.77 %)** → argument pour `keep_and_shift`.
 - gas_ttf_da : min 3.00, max 305.00, dernier 75.70 ; 2958 obs vs 3630 pour l'électricité (pas de cotation séparée le week-end) → alignement des dates à traiter.
 - Cal+1 au 2026-12-09 : DE 140.12, TTF 62.66 €/MWh ; courbe TTF Cal très pentue (Cal+2 ≈ 39, Cal+3 ≈ 28.5) — à vérifier au QC. Génériques glissants : sauts au roll de janvier à contrôler.
@@ -216,4 +238,5 @@ Premiers constats (à approfondir au QC) :
 
 ## Prochaine action exacte
 
-2026-12-09 18:30 : (1) proposer à Ben le plan du contrôle qualité `notebooks/01_data.ipynb` (trous, prix négatifs, rolls des génériques Cal, alignement power 7j/7 vs gaz jours ouvrés, figure 1) et attendre son OK ; (2) sur son OK, lancer l'étape G (plan `docs/superpowers/plans/2026-12-09-pricing-engine-synthetic.md`, subagent-driven), indépendante des données. Historique : suivre la section PASSATION, étapes A → D (vérif repo/venv, test API, `python -m src.search_tickers`, tableau des tickers à Ben), puis étape G (plan de pricing en subagent-driven) sur OK de Ben.
+2026-12-09 18:30 : (1) proposer à Ben le plan du contrôle qualité `notebooks/01_data.ipynb` (trous, prix négatifs, rolls des génériques Cal, alignement power 7j/7 vs gaz jours ouvrés, figure 1) et attendre son OK ; (2) sur son OK, lancer l'étape G (plan `docs/superpowers/plans/2026-12-09-pricing-engine-synthetic.md`, subagent-driven), indépendante des données. Mise à jour 2026-12-09 19:00 : QC fait. Étape G en cours (worktree). Prochaine action : finir l'étape G, fusionner
+`feat/pricing-engine` dans `main`, puis proposer à Ben le plan de Calibration (et lui poser les questions ouvertes 2–4 + profil saisonnier). Historique : suivre la section PASSATION, étapes A → D (vérif repo/venv, test API, `python -m src.search_tickers`, tableau des tickers à Ben), puis étape G (plan de pricing en subagent-driven) sur OK de Ben.
