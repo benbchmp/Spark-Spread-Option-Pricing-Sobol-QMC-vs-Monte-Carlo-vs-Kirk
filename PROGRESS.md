@@ -168,6 +168,8 @@ fichier append-only (ne rien supprimer, ajouter).
 
 - 2026-12-09 — Tâche 4/7 Monte Carlo : `src/mc.py` (mc_normals, price_mc ; SE sur moyennes de paires en antithétique ; lots 2**batch_log2), `tests/test_mc.py` (7 tests) ; commit « feat: Monte Carlo pricer with antithetic variates » ; suite complète 26 tests verts.
 
+- 2026-12-09 — Tâche 5/7 Brownian bridge : `src/brownian_bridge.py` (bridge_schedule, brownian_bridge, bridge_increments ; ordre terminal puis bissection en largeur, tout n_steps ≥ 1), `tests/test_brownian_bridge.py` (8 tests : Var[W_t]=t, cov=min(s,t), schéma, incréments N(0,1), 1re coordonnée = valeur terminale) ; commit « feat: Brownian bridge with breadth-first construction » ; suite complète 34 tests verts.
+
 ## Résultats chiffrés obtenus
 
 _(aucun pour l'instant)_
@@ -235,3 +237,5 @@ Premiers constats (à approfondir au QC) :
 2026-12-09 : Étape G en cours : tâche 3/7 produit/grille.
 2026-12-09 : Étape G en cours : tâche 4/7 Monte Carlo.
 2026-12-09 : Étape G en cours : tâche 5/7 Brownian bridge.
+
+2026-12-09 : Étape G en cours : tâche 6/7 QMC Sobol.
