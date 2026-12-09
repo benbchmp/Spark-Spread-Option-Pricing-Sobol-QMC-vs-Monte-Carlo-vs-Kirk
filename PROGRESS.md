@@ -2,7 +2,7 @@
 
 > Append-only log. Never delete history; add new entries.
 
-Dernière mise à jour : 2026-12-09 17:00
+Dernière mise à jour : 2026-12-09 17:30
 
 ## Statut global
 
@@ -74,6 +74,21 @@ Ne jamais committer le classeur une fois rafraîchi.
 2. Remplir la section « Données extraites » ci-dessous (ticker, période, nb d'obs, date d'extraction).
 3. Proposer le plan du contrôle qualité (`notebooks/01_data.ipynb` : trous, prix négatifs, rolls, alignement des dates, figure 1) et attendre l'OK.
 
+### Étape G — Moteur de pricing sur données synthétiques (ajouté 2026-12-09 17:30)
+- Plan : `docs/superpowers/plans/2026-12-09-pricing-engine-synthetic.md` (7 tâches, TDD, indépendant de Bloomberg).
+- **Méthode d'exécution choisie par Ben : subagent-driven** → utiliser le skill `superpowers:subagent-driven-development`
+  (un sous-agent implémente chaque tâche, un relecteur la valide avant la suivante, revue globale à la fin).
+- Prérequis : le plugin superpowers doit être installé sur ce PC. S'il manque (pas de skills `superpowers:*` disponibles) :
+  ```
+  claude plugin marketplace add obra/superpowers-marketplace
+  claude plugin install superpowers@superpowers-marketplace
+  ```
+  puis redémarrer Claude Code.
+- Ordre : d'abord les étapes A → D (recherche des tickers, puis attente de la validation de Ben). Pendant que Ben valide les tickers,
+  proposer de lancer l'étape G ; démarrer seulement sur son OK. L'étape G ne dépend pas des données.
+- Décisions du plan (fixing `month_end` par défaut, bridge + OU exact, grille dérivée, paramètres synthétiques, calcul par lots) :
+  à recopier dans « Décisions prises » à la tâche 1, comme le plan l'indique.
+
 ### Questions encore ouvertes (à poser à Ben avant la Calibration, pas avant)
 Voir « Problèmes ouverts » : définition de P_m/G_m, traitement des prix négatifs, courbe d'actualisation.
 
@@ -136,6 +151,7 @@ fichier append-only (ne rien supprimer, ajouter).
   stubs `src/*.py`, notebooks 01–05, `data/bdh_template.xlsx`. Commit : `8231469` (« chore: project scaffold »).
 - 2026-12-09 — `src/data_loader.py` : téléchargement des tickers VALIDATED, un CSV par série et par jour, `load_series` commun aux modes A et B. Commit `6cb8a12`.
 - 2026-12-09 — Section PASSATION ajoutée en tête de ce fichier pour la reprise sur le PC Bloomberg.
+- 2026-12-09 — Plan du moteur de pricing synthétique : `docs/superpowers/plans/2026-12-09-pricing-engine-synthetic.md` (commit `74a3ddc`). Exécution prévue sur le PC Bloomberg en subagent-driven (PASSATION, étape G).
 
 ## Résultats chiffrés obtenus
 
@@ -165,4 +181,4 @@ _(aucune — aucune requête d'historique lancée)_
 
 ## Prochaine action exacte
 
-Sur le PC Bloomberg : suivre la section PASSATION, étapes A → D (vérif repo/venv, test API, `python -m src.search_tickers`, tableau des tickers à Ben).
+Sur le PC Bloomberg : suivre la section PASSATION, étapes A → D (vérif repo/venv, test API, `python -m src.search_tickers`, tableau des tickers à Ben), puis étape G (plan de pricing en subagent-driven) sur OK de Ben.
