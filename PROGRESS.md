@@ -225,3 +225,6 @@ Premiers constats (à approfondir au QC) :
 2026-12-09 18:30 : (1) proposer à Ben le plan du contrôle qualité `notebooks/01_data.ipynb` (trous, prix négatifs, rolls des génériques Cal, alignement power 7j/7 vs gaz jours ouvrés, figure 1) et attendre son OK ; (2) sur son OK, lancer l'étape G (plan `docs/superpowers/plans/2026-12-09-pricing-engine-synthetic.md`, subagent-driven), indépendante des données. Historique : suivre la section PASSATION, étapes A → D (vérif repo/venv, test API, `python -m src.search_tickers`, tableau des tickers à Ben), puis étape G (plan de pricing en subagent-driven) sur OK de Ben.
 
 2026-12-09 : Étape G en cours : tâche 2/7 Kirk.
+
+2026-12-09 : Fait — tâche 2/7 Kirk et Margrabe : `src/kirk.py` (margrabe_price, kirk_price, ou_effective_moments), `tests/test_kirk.py` (6 tests) ; commit « feat: Kirk and Margrabe with OU effective moments » ; suite complète 14 tests verts.
+2026-12-09 : Étape G en cours : tâche 3/7 produit/grille.
