@@ -5,6 +5,7 @@ Writes outputs/cache/ticker_candidates.csv (git-ignored) for Ben's review.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -21,6 +22,19 @@ def load_config(path: str = "config.yaml") -> dict:
         return yaml.safe_load(fh)
 
 
+YELLOW_KEYS = {"cmdty": "Comdty", "curncy": "Curncy", "govt": "Govt", "mtge": "Mtge", "muni": "Muni",
+               "pfd": "Pfd", "m-mkt": "M-Mkt"}
+
+
+def to_ref_ticker(security: str) -> str:
+    """Convert a search hit such as 'MOZ22<cmdty>' to the refdata form 'MOZ22 Comdty'."""
+    m = re.fullmatch(r"(.*)<(\w+)>", security.strip())
+    if not m:
+        return security
+    key = m.group(2).lower()
+    return f"{m.group(1).strip()} {YELLOW_KEYS.get(key, key.capitalize())}"
+
+
 def search_all(series: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     """Run every search query of the ticker file and enrich hits with reference fields."""
     b = cfg["bloomberg"]
@@ -35,9 +49,10 @@ def search_all(series: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     cands = pd.concat(frames, ignore_index=True).drop_duplicates(["series_id", "security"])
     if cands.empty:
         return cands
-    meta = bbg.ref(cands["security"].unique().tolist(), REF_FIELDS,
+    cands.insert(3, "ticker", cands["security"].map(to_ref_ticker))
+    meta = bbg.ref(cands["ticker"].unique().tolist(), REF_FIELDS,
                    host=b["host"], port=b["port"], timeout_ms=b["timeout_ms"])
-    return cands.merge(meta, left_on="security", right_index=True, how="left")
+    return cands.merge(meta, left_on="ticker", right_index=True, how="left")
 
 
 def main() -> None:
