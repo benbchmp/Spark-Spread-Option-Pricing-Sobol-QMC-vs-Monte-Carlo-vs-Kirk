@@ -2,11 +2,85 @@
 
 > Append-only log. Never delete history; add new entries.
 
-Dernière mise à jour : 2026-12-09 16:50
+Dernière mise à jour : 2026-12-09 17:00
 
 ## Statut global
 
-Étape en cours : **1 / 8 — Collecte** (setup terminé, recherche des tickers bloquée par l'API Bloomberg). Avancement estimé : **5 %**.
+Étape en cours : **1 / 8 — Collecte** (framework prêt ; recherche des tickers à lancer sur le PC Bloomberg, voir PASSATION). Avancement estimé : **5 %**.
+
+## ⚠️ PASSATION — À LIRE EN PREMIER (ajouté 2026-12-09 17:00)
+
+> Destinataire : l'instance Claude qui ouvre ce repo sur le **PC équipé du Terminal Bloomberg**.
+> Le framework a été construit sur un PC **sans Bloomberg**. Ta mission : la **recherche des tickers**, puis
+> (après validation de Ben) l'**extraction des historiques**. Suis les étapes dans l'ordre, sans en sauter.
+> Réponds à Ben en français ; code et noms de fichiers en anglais. Relis aussi `CLAUDE.md` (règles complètes).
+
+### Contexte en 5 lignes
+- Projet : pricer un strip de 36 options mensuelles sur spark spread DE (`max(P − 2·G − 3, 0)`) par MC, QMC Sobol + Brownian bridge et Kirk, puis comparer.
+- Fait : scaffold, `CLAUDE.md`, `README.md`, `config.yaml`, `src/bbg.py` (wrapper blpapi), `src/search_tickers.py`, `src/data_loader.py`, `src/make_bdh_template.py`, `data/bdh_template.xlsx`.
+- Pas encore fait : aucun ticker trouvé ni validé, aucune donnée téléchargée, modules de pricing vides (stubs).
+- Les données Bloomberg ne doivent **jamais** être commitées (`data/raw/`, `data/processed/`, `outputs/cache/`, `*.xlsx` sauf le template vide sont dans `.gitignore`).
+- Ben valide chaque étape : tu proposes, tu attends son OK, tu ne passes pas à la suite seul.
+
+### Étape A — Vérifier le repo et l'environnement
+1. `git log --oneline origin/main` doit contenir `8231469 chore: project scaffold` et `6cb8a12 feat: data loader…`.
+   Si ces commits manquent, le push depuis le premier PC n'a pas été fait : **arrête-toi et dis-le à Ben**.
+2. Identité git : l'identité a été réglée en local sur l'autre PC, elle ne suit pas le repo. Vérifie `git config user.name` / `user.email` ; si c'est vide, demande à Ben avant de committer.
+3. Environnement (PowerShell, à la racine du repo) :
+   ```
+   python --version                     # >= 3.10
+   python -m venv .venv
+   .venv\Scripts\python -m pip install numpy pandas scipy statsmodels matplotlib pyyaml openpyxl pytest jupyter
+   .venv\Scripts\python -m pip install --index-url=https://blpapi.bloomberg.com/repository/releases/python/simple/ blpapi
+   ```
+
+### Étape B — Tester la Desktop API Bloomberg
+```
+.venv\Scripts\python -c "from src import bbg; print(bbg.ref(['SX5E Index'], ['NAME','PX_LAST']))"
+```
+- OK → un NAME et un PX_LAST s'affichent : passer à l'étape C.
+- Échec `Cannot start session on localhost:8194` : vérifier que le Terminal est **connecté** (login), que l'API est activée (`WAPI <GO>`),
+  que `netstat -ano | findstr 8194` montre un port LISTENING ; sinon redémarrer le Terminal. Diagnostic observé sur le 1er PC :
+  `bbcomm.exe` lancé mais rien n'écoute sur 8194 (IO_ERROR code 8). Si ça bloque encore → **mode B** (étape E) et prévenir Ben.
+
+### Étape C — Rechercher les tickers (AUCUN téléchargement d'historique)
+```
+.venv\Scripts\python -m src.search_tickers
+```
+- Lit `data/bloomberg_tickers.csv` (colonne `search_queries`, requêtes séparées par `|`), interroge `//blp/instruments`,
+  enrichit avec NAME, SECURITY_DES, EXCH_CODE, CRNCY, FUT_CONT_SIZE, QUOTE_UNITS, PX_LAST.
+- Sortie : `outputs/cache/ticker_candidates.csv` (non versionné).
+- Si une série n'a pas de bon candidat : reformuler les requêtes dans `data/bloomberg_tickers.csv` et relancer.
+  Tu peux aussi tester un ticker précis avec `bbg.ref([...], [...])`. **Ne jamais inventer un ticker** : tout ticker proposé doit venir de la recherche ou avoir été vérifié par `ref`.
+- Critères de choix :
+  - électricité DE : enchère day-ahead EPEX **baseload** journalière, en EUR/MWh ;
+  - TTF : **day-ahead/spot** de préférence au front month générique (sauts de roll) ;
+  - Cal+1/2/3 : contrats annuels baseload EEX (DE) et ICE Endex (TTF). Contrats glissants génériques ou contrats datés : présenter les deux options à Ben ;
+  - €STR : taux overnight ; courbe : OIS €STR 1A–5A (en attente de la réponse à la question 4) ;
+  - EUA Dec : optionnel.
+
+### Étape D — Présenter à Ben, puis STOP
+Donne à Ben un tableau par série : `series_id | ticker | NAME | EXCH_CODE | CRNCY | unité | PX_LAST | commentaire`, avec 1–2 candidats par série et ta recommandation.
+**Attends sa validation.** Une fois validé : remplir `ticker` et mettre `status = VALIDATED` dans `data/bloomberg_tickers.csv`
+(les autres restent `À CONFIRMER`), mettre à jour ce fichier, commit `data: validated Bloomberg tickers`, push.
+
+### Étape E — Mode B (seulement si l'API ne marche pas)
+Ouvrir `data/bdh_template.xlsx` dans Excel avec l'add-in Bloomberg et suivre la feuille `instructions`.
+Les tickers sont trouvés avec `SECF <GO>`. Exporter chaque série en `data/raw/<series_id>_<YYYYMMDD>.csv`, colonnes `date,PX_LAST`.
+Ne jamais committer le classeur une fois rafraîchi.
+
+### Étape F — Après validation des tickers (nouvel OK de Ben requis)
+1. `.venv\Scripts\python -m src.data_loader` → un CSV par série dans `data/raw/` (pas de re-téléchargement le même jour) ; logue `n_obs`, première/dernière date, manquants.
+2. Remplir la section « Données extraites » ci-dessous (ticker, période, nb d'obs, date d'extraction).
+3. Proposer le plan du contrôle qualité (`notebooks/01_data.ipynb` : trous, prix négatifs, rolls, alignement des dates, figure 1) et attendre l'OK.
+
+### Questions encore ouvertes (à poser à Ben avant la Calibration, pas avant)
+Voir « Problèmes ouverts » : définition de P_m/G_m, traitement des prix négatifs, courbe d'actualisation.
+
+### Règles à respecter à chaque sous-tâche
+Mettre à jour ce fichier (date/heure, Fait + hash, Décisions, Prochaine action) **avant** chaque commit ;
+commits conventionnels ; un commit par sous-tâche ; jamais de force-push ; jamais de données brutes ;
+fichier append-only (ne rien supprimer, ajouter).
 
 ## Checklist
 
@@ -60,7 +134,8 @@ Dernière mise à jour : 2026-12-09 16:50
 - 2026-12-09 — Scaffold initial : `CLAUDE.md`, `PROGRESS.md`, `README.md`, `config.yaml`, `requirements.txt`,
   `.gitignore`, `data/bloomberg_tickers.csv`, `src/bbg.py`, `src/search_tickers.py`, `src/make_bdh_template.py`,
   stubs `src/*.py`, notebooks 01–05, `data/bdh_template.xlsx`. Commit : `8231469` (« chore: project scaffold »).
-- 2026-12-09 — `src/data_loader.py` : téléchargement des tickers VALIDATED, un CSV par série et par jour, `load_series` commun aux modes A et B.
+- 2026-12-09 — `src/data_loader.py` : téléchargement des tickers VALIDATED, un CSV par série et par jour, `load_series` commun aux modes A et B. Commit `6cb8a12`.
+- 2026-12-09 — Section PASSATION ajoutée en tête de ce fichier pour la reprise sur le PC Bloomberg.
 
 ## Résultats chiffrés obtenus
 
@@ -90,4 +165,4 @@ _(aucune — aucune requête d'historique lancée)_
 
 ## Prochaine action exacte
 
-Sur le PC Bloomberg : `git pull`, créer le venv, lancer `python -m src.search_tickers`, puis soumettre `outputs/cache/ticker_candidates.csv` à la validation.
+Sur le PC Bloomberg : suivre la section PASSATION, étapes A → D (vérif repo/venv, test API, `python -m src.search_tickers`, tableau des tickers à Ben).
