@@ -166,9 +166,13 @@ fichier append-only (ne rien supprimer, ajouter).
 - 2026-12-09 — Étape G, tâche 1/7 : `src/config.py` (`load_config` partagé, remplace les copies locales de `search_tickers`, `data_loader`, `make_bdh_template`), `src/models.py` (OU 2 facteurs, simulation exacte, `simulate_factors`), `tests/conftest.py`, `tests/test_models.py`, `config.yaml` (sections `product.fixing`, `simulation.batch_log2`, `qmc.clip_eps`, `synthetic`, `tests` ; `model.n_steps` supprimé). Commit « feat: exact two-factor OU model and shared config loader ».
 2026-12-09 : Fait — tâche 3/7 produit, grille, marché synthétique : `src/payoff.py` (StripSpec, PriceResult, spread_payoff, prices_from_factors, strip_values, kirk_strip), `src/synthetic.py` (synthetic_spec), `tests/test_payoff.py` (4 tests) ; commit « feat: strip product, grid and synthetic market ». Maturités T_m = temps du dernier pas de grille du mois (cohérent MC/Kirk).
 
+- 2026-12-09 — Tâche 4/7 Monte Carlo : `src/mc.py` (mc_normals, price_mc ; SE sur moyennes de paires en antithétique ; lots 2**batch_log2), `tests/test_mc.py` (7 tests) ; commit « feat: Monte Carlo pricer with antithetic variates » ; suite complète 26 tests verts.
+
 ## Résultats chiffrés obtenus
 
 _(aucun pour l'instant)_
+
+- 2026-12-09 — *paramètres synthétiques* : MC, 6 mois, K=0, 200000 chemins, seed 20261209 : prix 135.970 ± 0.151 (MC simple), 135.941 ± 0.071 (antithétique) ; Kirk/Margrabe = 135.915 (écart < 1 SE dans les deux cas).
 
 ## Données extraites
 
@@ -230,3 +234,4 @@ Premiers constats (à approfondir au QC) :
 2026-12-09 : Fait — tâche 2/7 Kirk et Margrabe : `src/kirk.py` (margrabe_price, kirk_price, ou_effective_moments), `tests/test_kirk.py` (6 tests) ; commit « feat: Kirk and Margrabe with OU effective moments » ; suite complète 14 tests verts.
 2026-12-09 : Étape G en cours : tâche 3/7 produit/grille.
 2026-12-09 : Étape G en cours : tâche 4/7 Monte Carlo.
+2026-12-09 : Étape G en cours : tâche 5/7 Brownian bridge.
