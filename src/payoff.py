@@ -41,8 +41,8 @@ class StripSpec:
     @property
     def month_of_step(self) -> np.ndarray:
         """Month index (0-based) of each step 1..n_steps (integer arithmetic)."""
-        n = self.n_steps
-        return (np.arange(n) * self.n_months) // n
+        k = np.arange(1, self.n_steps + 1)
+        return (_MONTHS_PER_YEAR * k - 1) // self.steps_per_year
 
     @property
     def month_end_steps(self) -> np.ndarray:

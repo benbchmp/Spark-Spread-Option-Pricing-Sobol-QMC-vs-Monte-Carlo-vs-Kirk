@@ -35,3 +35,11 @@ def test_zero_vol_gives_intrinsic_strip(cfg):
         s.forwards[:, 0] - s.heat_rate * s.forwards[:, 1] - s.strike, 0)
     np.testing.assert_allclose(strip_values(s, z), intrinsic.sum(), rtol=1e-12)
     np.testing.assert_allclose(kirk_strip(s), intrinsic, rtol=1e-12)
+
+
+def test_month_mapping_exact_values(cfg):
+    s = synthetic_spec(cfg)
+    m = s.month_of_step
+    assert np.bincount(m)[0] == 4 and m[3] == 0 and m[4] == 1
+    assert s.maturities[0] == 4 / 52
+    assert s.month_end_steps[0] == 4 and s.month_end_steps[-1] == 156
