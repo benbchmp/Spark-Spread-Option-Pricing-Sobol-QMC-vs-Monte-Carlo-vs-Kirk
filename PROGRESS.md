@@ -163,6 +163,13 @@ fichier append-only (ne rien supprimer, ajouter).
   Étape F : `python -m src.data_loader` → 14 CSV dans `data/raw/` (git-ignorés, vérifié par `git check-ignore`).
   Identité git locale = celle des commits précédents. Commit « data: validated Bloomberg tickers ».
   Tickers candidats vérifiés par `ref` (voir message à Ben) ; **rien validé**, `data/bloomberg_tickers.csv` inchangé. Pas encore committé (identité git vide sur ce PC).
+- 2026-12-09 — Étape G, tâche 1/7 : `src/config.py` (`load_config` partagé, remplace les copies locales de `search_tickers`, `data_loader`, `make_bdh_template`), `src/models.py` (OU 2 facteurs, simulation exacte, `simulate_factors`), `tests/conftest.py`, `tests/test_models.py`, `config.yaml` (sections `product.fixing`, `simulation.batch_log2`, `qmc.clip_eps`, `synthetic`, `tests` ; `model.n_steps` supprimé). Commit « feat: exact two-factor OU model and shared config loader ».
+2026-12-09 : Fait — tâche 3/7 produit, grille, marché synthétique : `src/payoff.py` (StripSpec, PriceResult, spread_payoff, prices_from_factors, strip_values, kirk_strip), `src/synthetic.py` (synthetic_spec), `tests/test_payoff.py` (4 tests) ; commit « feat: strip product, grid and synthetic market ». Maturités T_m = temps du dernier pas de grille du mois (cohérent MC/Kirk).
+
+- 2026-12-09 — Tâche 4/7 Monte Carlo : `src/mc.py` (mc_normals, price_mc ; SE sur moyennes de paires en antithétique ; lots 2**batch_log2), `tests/test_mc.py` (7 tests) ; commit « feat: Monte Carlo pricer with antithetic variates » ; suite complète 26 tests verts.
+
+- 2026-12-09 — Tâche 5/7 Brownian bridge : `src/brownian_bridge.py` (bridge_schedule, brownian_bridge, bridge_increments ; ordre terminal puis bissection en largeur, tout n_steps ≥ 1), `tests/test_brownian_bridge.py` (8 tests : Var[W_t]=t, cov=min(s,t), schéma, incréments N(0,1), 1re coordonnée = valeur terminale) ; commit « feat: Brownian bridge with breadth-first construction » ; suite complète 34 tests verts.
+- 2026-12-09 — Tâche 6/7 QMC Sobol : `src/qmc.py` (sobol_normals, price_qmc ; scrambles indépendants via SeedSequence.spawn, lots = tirages consécutifs du même moteur, `n_paths` du résultat = points par scramble), `tests/test_qmc.py` (5 tests dont Sobol non puissance de 2 → ValueError) ; commit « feat: scrambled Sobol QMC with optional Brownian bridge » ; suite complète 40 tests verts.
 
 - 2026-12-09 19:00 — Contrôle qualité (sur `main`) : `src/data_quality.py` (coverage, large_gaps, log_return_jumps,
   year_turn_jumps, alignment, monthly_profile) + `tests/test_data_quality.py` (6 tests, données synthétiques) ;
@@ -175,6 +182,19 @@ fichier append-only (ne rien supprimer, ajouter).
 ## Résultats chiffrés obtenus
 
 _(aucun pour l'instant)_
+
+- 2026-12-09 — *paramètres synthétiques* : MC, 6 mois, K=0, 200000 chemins, seed 20261209 : prix 135.970 ± 0.151 (MC simple), 135.941 ± 0.071 (antithétique) ; Kirk/Margrabe = 135.915 (écart < 1 SE dans les deux cas).
+
+- 2026-12-09 — *paramètres synthétiques* — protocole de convergence complet (strip 36 mois, K = 3, H = 2 ;
+  référence QMC + pont 2^21 × 4 brouillages ; N = 2^8…2^18 ; R = 20) :
+  référence = 732.824 €/MWh (strip) ; Kirk strip = 732.749 ; référence − Kirk = +0.076 (≈ 1e-4 relatif).
+  Pentes log-log RMSE : MC −0.48, MC antithétique −0.53, QMC −0.61, QMC + pont −0.68.
+  N pour RMSE ≤ 0.05 : QMC ≈ 99 000 (≈ 3.2 s), QMC + pont ≈ 73 000 (≈ 3.2 s) ; MC et MC antithétique : non atteint à 2^18
+  (RMSE 0.377 et 0.101). Tables `outputs/tables/convergence_*_synthetic.csv`, figures 3–4 `*_synthetic.png`.
+  ⚠️ Divergences signalées à Ben (non retouchées) : (1) pentes QMC loin de −1 (dimension 312, κ_P = 20 → dimension
+  effective élevée, payoff = somme de 36 fixings) ; (2) plancher RMSE ≈ 0.02–0.04 à 2^17–2^18 (QMC sans pont remonte
+  à 2^18) : probablement l'erreur propre de la référence (4 brouillages), non mesurée dans le tableau ;
+  (3) à temps égal le pont n'apporte rien (plus de points nécessaires sans pont, mais chaque point plus rapide).
 
 ## Données extraites
 
@@ -224,6 +244,26 @@ Premiers constats (extraction) :
 - 2026-12-09 — Tickers validés par Ben ; génériques glissants (ELGBYR<n>, TTFGCY<n>) préférés aux contrats datés.
 - 2026-12-09 — Courbe OIS stockée en 5 séries `eur_ois_<n>y` ; EUA non extrait (optionnel, À CONFIRMER).
 - 2026-12-09 — `src/search_tickers.py` : conversion `XXX<cmdty>` → `XXX Comdty` avant `ref` (`to_ref_ticker`).
+- 2026-12-09 — Plan pricing (1) : le pont brownien alimente l'OU exact avec ΔW/sqrt(dt) (z iid N(0,1) par pas).
+- 2026-12-09 — Plan pricing (2) : fixing par défaut `month_end` (`product.fixing`) ; question ouverte pour Ben (moyenne mensuelle vs fin de mois).
+- 2026-12-09 — Plan pricing (3) : grille n_steps = steps_per_year × n_months / 12, `model.n_steps` supprimé ; mois du pas k = (12k−1)//steps_per_year.
+- 2026-12-09 — Plan pricing (4) : actualisation synthétique à taux plat `synthetic.rate`, paiement à T_m.
+- 2026-12-09 — Plan pricing (5) : lots de 2**`simulation.batch_log2` chemins ; lots QMC = tirages consécutifs du même moteur Sobol.
+- 2026-12-09 20:30 — Ben : « décide pour moi ». Décisions prises par Claude, modifiables par Ben à tout moment :
+  (a) fixing P_m/G_m = spot de fin de mois (`product.fixing: month_end`) : comparaison exacte avec Kirk (Q3) ;
+  la moyenne mensuelle reste disponible (`monthly_mean`) pour une sensibilité MC/QMC.
+  (b) prix négatifs de l'électricité : `keep_and_shift`, modèle sur ln(P + c) avec c > |min P| = 53.87 (valeur de c fixée
+  et documentée dans config au moment de la calibration) ; 28 jours ≤ 0 (0.77 %) conservés.
+  (c) actualisation : €STR overnight (court terme) + swaps €STR OIS 1Y–5Y, interpolation log-linéaire des facteurs
+  d'actualisation, paiement à T_m.
+  (d) profil saisonnier mensuel : médiane sur les années des ratios moyenne mensuelle / moyenne annuelle (robuste à la
+  crise 2021–2022 sans retirer d'années), renormalisée à moyenne 1.
+  (e) courbe TTF Cal+1..3 (62.66 / 38.99 / 28.46) : acceptée telle que cotée (backwardation de marché), à re-vérifier
+  au moment de l'extraction suivante.
+- 2026-12-09 — Branche `feat/pricing-engine` fusionnée dans `main` (revue finale : prête). Points mineurs reportés au
+  plan de Calibration (règle R7 du registre SDD) : graine de la référence disjointe des répétitions QMC ; pente sur la
+  moitié haute des N + dispersion entre répétitions ; clés config inutilisées (`qmc.scramble`, `qmc.bridge`,
+  `simulation.antithetic`) ; mentionner dans le rapport que les points d'une courbe sont corrélés (préfixes).
 
 ## Problèmes ouverts / questions pour Ben
 
@@ -232,11 +272,30 @@ Premiers constats (extraction) :
 1. ~~API Bloomberg indisponible~~ — résolu sur le PC Bloomberg (2026-12-09). Diagnostic historique du 1er PC : `bbcomm.exe` tourne (PID 39032) mais n'écoute pas sur 127.0.0.1:8194
    (`connect event failed`, IO_ERROR code 8). À vérifier : Terminal connecté (login), `WAPI <GO>` → API activée,
    redémarrage de bbcomm (fermer le Terminal, relancer) ou outil « Bloomberg API Diagnostics ».
-2. Définition de P_m / G_m : moyenne mensuelle des prix simulés ou prix à la fin du mois ?
-3. Traitement des prix négatifs : shift (défaut proposé) ou filtrage ?
-4. Courbe d'actualisation : €STR OIS (proposé) ou swaps contre Euribor 6M ?
+2. ~~Définition de P_m / G_m~~ — décidé 2026-12-09 : fin de mois (voir Décisions prises (a)).
+3. ~~Traitement des prix négatifs~~ — décidé 2026-12-09 : shift (voir (b)).
+4. ~~Courbe d'actualisation~~ — décidé 2026-12-09 : €STR OIS (voir (c)).
 
 ## Prochaine action exacte
 
 2026-12-09 18:30 : (1) proposer à Ben le plan du contrôle qualité `notebooks/01_data.ipynb` (trous, prix négatifs, rolls des génériques Cal, alignement power 7j/7 vs gaz jours ouvrés, figure 1) et attendre son OK ; (2) sur son OK, lancer l'étape G (plan `docs/superpowers/plans/2026-12-09-pricing-engine-synthetic.md`, subagent-driven), indépendante des données. Mise à jour 2026-12-09 19:00 : QC fait. Étape G en cours (worktree). Prochaine action : finir l'étape G, fusionner
 `feat/pricing-engine` dans `main`, puis proposer à Ben le plan de Calibration (et lui poser les questions ouvertes 2–4 + profil saisonnier). Historique : suivre la section PASSATION, étapes A → D (vérif repo/venv, test API, `python -m src.search_tickers`, tableau des tickers à Ben), puis étape G (plan de pricing en subagent-driven) sur OK de Ben.
+
+2026-12-09 : Étape G en cours : tâche 2/7 Kirk.
+
+2026-12-09 : Fait — tâche 2/7 Kirk et Margrabe : `src/kirk.py` (margrabe_price, kirk_price, ou_effective_moments), `tests/test_kirk.py` (6 tests) ; commit « feat: Kirk and Margrabe with OU effective moments » ; suite complète 14 tests verts.
+2026-12-09 : Étape G en cours : tâche 3/7 produit/grille.
+2026-12-09 : Étape G en cours : tâche 4/7 Monte Carlo.
+2026-12-09 : Étape G en cours : tâche 5/7 Brownian bridge.
+
+2026-12-09 : Étape G en cours : tâche 6/7 QMC Sobol.
+
+2026-12-09 : Étape G en cours : tâche 7/7 protocole de convergence.
+
+2026-12-09 : Fait — tâche 7/7 protocole de convergence (code seul) : `src/convergence.py` (price_with, reference_price, run_convergence, loglog_slope, paths_for_target, summarize, plot_convergence, plot_time_to_accuracy, main), `tests/test_convergence.py` (3 tests) ; commit « feat: convergence protocol » ; suite complète 45 tests verts. Run complet non lancé (décision contrôleur R5). Fig. 4 = RMSE vs temps CPU moyen, log-log. Écart référence − Kirk (strip) ajouté en colonnes du tableau récapitulatif.
+
+2026-12-09 : Étape G : lancer le run complet de convergence synthétique (python -m src.convergence), puis revue finale de branche.
+
+2026-12-09 : Fait — run complet de convergence synthétique (commit « feat: convergence protocol with synthetic results »). Prochaine action : revue finale de la branche `feat/pricing-engine`, fusion dans `main`, puis questions à Ben (divergences QMC, fixing, prix négatifs, actualisation, profil saisonnier) avant la Calibration.
+
+2026-12-09 20:30 : Étape G terminée et fusionnée dans `main`. Prochaine action : écrire le plan de Calibration (`src/seasonality.py`, `src/calibration.py` : saisonnalité + AR(1) → κ, σ, ρ avec erreurs standard ; profil mensuel médian ; forwards mensuels = Cal × profil ; courbe €STR/OIS ; spec calibrée) en y intégrant les 4 points mineurs R7, puis le soumettre à Ben avant exécution.

@@ -6,9 +6,10 @@ The template contains NO data: tickers are cell references that Ben fills after 
 from __future__ import annotations
 
 import pandas as pd
-import yaml
 from openpyxl import Workbook
 from openpyxl.styles import Font
+
+from src.config import load_config
 
 OUTPUT = "data/bdh_template.xlsx"
 
@@ -53,9 +54,7 @@ def build(cfg: dict) -> Workbook:
 
 def main() -> None:
     """Entry point."""
-    with open("config.yaml", encoding="utf-8") as fh:
-        cfg = yaml.safe_load(fh)
-    build(cfg).save(OUTPUT)
+    build(load_config()).save(OUTPUT)
     print(f"Written {OUTPUT}")
 
 

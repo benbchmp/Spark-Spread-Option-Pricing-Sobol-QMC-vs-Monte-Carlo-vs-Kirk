@@ -13,17 +13,12 @@ from datetime import date
 from pathlib import Path
 
 import pandas as pd
-import yaml
+
+from src.config import load_config
 
 log = logging.getLogger(__name__)
 
 VALIDATED = "VALIDATED"
-
-
-def load_config(path: str = "config.yaml") -> dict:
-    """Load the project configuration."""
-    with open(path, encoding="utf-8") as fh:
-        return yaml.safe_load(fh)
 
 
 def raw_path(raw_dir: str, series_id: str, extraction: date) -> Path:
