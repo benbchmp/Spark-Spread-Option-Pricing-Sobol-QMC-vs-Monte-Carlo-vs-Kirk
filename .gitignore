@@ -12,7 +12,6 @@ data/processed/*
 !data/processed/.gitkeep
 # Excel files may contain Bloomberg data; only the empty BDH template is versioned
 *.xlsx
-!data/bdh_template.xlsx
 
 # Cache
 outputs/cache/

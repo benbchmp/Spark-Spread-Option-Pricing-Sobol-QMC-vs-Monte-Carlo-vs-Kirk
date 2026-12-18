@@ -1,7 +1,9 @@
-"""Hand-coded Brownian bridge (terminal, mid, quarters, ... breadth-first).
+"""Hand-coded Brownian bridge on a possibly non-uniform time grid.
 
-Column j of the normal matrix drives the j-th point of `bridge_schedule`, so that
-the leading (best-stratified) Sobol coordinates fix the coarse path structure.
+Position j along axis 1 of the normals drives the j-th point of `bridge_schedule`
+(terminal value first, then mid points breadth-first), so the leading Sobol
+coordinates fix the coarse structure of the path. Extra trailing axes are
+independent Brownian components.
 """
 from collections import deque
 
@@ -28,20 +30,35 @@ def bridge_schedule(n_steps: int) -> list[tuple[int, int, int]]:
     return schedule
 
 
-def brownian_bridge(z: np.ndarray, dt: float) -> np.ndarray:
-    """Build Brownian values W at steps 1..n from iid normals z (n_paths, n_steps)."""
-    n_paths, n_steps = z.shape
-    W = np.zeros((n_paths, n_steps + 1))
+def _grid(times, n_steps: int) -> np.ndarray:
+    """[0, t_1, ..., t_n] after checking 0 < t_1 < ... < t_n."""
+    t = np.asarray(times, dtype=float)
+    if t.ndim != 1 or t.size != n_steps:
+        raise ValueError(f"need {n_steps} times, got shape {t.shape}")
+    grid = np.concatenate(([0.0], t))
+    if np.any(np.diff(grid) <= 0):
+        raise ValueError("times must be positive and strictly increasing")
+    return grid
+
+
+def brownian_path(z: np.ndarray, times) -> np.ndarray:
+    """Sequential construction W(t_k) = sum_{j<=k} sqrt(t_j - t_{j-1}) z_j along axis 1."""
+    t = _grid(times, z.shape[1])
+    shape = (1, -1) + (1,) * (z.ndim - 2)
+    return np.cumsum(np.sqrt(np.diff(t)).reshape(shape) * z, axis=1)
+
+
+def brownian_bridge(z: np.ndarray, times) -> np.ndarray:
+    """Brownian values W(t_1..t_n) along axis 1 of z (n_paths, n_steps, ...), bridge order."""
+    n_steps = z.shape[1]
+    t = _grid(times, n_steps)
+    W = np.zeros((z.shape[0], n_steps + 1) + z.shape[2:])
     for j, (target, left, right) in enumerate(bridge_schedule(n_steps)):
         if right < 0:
-            W[:, target] = np.sqrt(n_steps * dt) * z[:, j]
+            W[:, target] = np.sqrt(t[target]) * z[:, j]
             continue
-        span, a, b = right - left, target - left, right - target
-        mean = (b * W[:, left] + a * W[:, right]) / span
-        W[:, target] = mean + np.sqrt(a * b * dt / span) * z[:, j]
+        tl, tm, tr = t[left], t[target], t[right]
+        w = (tm - tl) / (tr - tl)
+        W[:, target] = ((1.0 - w) * W[:, left] + w * W[:, right]
+                        + np.sqrt((tm - tl) * (tr - tm) / (tr - tl)) * z[:, j])
     return W[:, 1:]
-
-
-def bridge_increments(z: np.ndarray, dt: float) -> np.ndarray:
-    """Standardised increments diff(W, prepend=0)/sqrt(dt), iid N(0,1)."""
-    return np.diff(brownian_bridge(z, dt), axis=1, prepend=0.0) / np.sqrt(dt)
