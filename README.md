@@ -2,83 +2,96 @@
 
 ## Overview
 
-This project prices a strip of 36 monthly call options on the German spark spread
-`max(P − H·G − K, 0)` (German baseload power vs Dutch TTF gas, heat rate H = 2, K = 3 €/MWh)
-and compares three methods:
+Prices options on the German spark spread `F_P − H·F_G − K` (EEX German baseload power forwards vs ICE TTF gas
+futures, heat rate H = 2.11, K = 20 €/MWh) over 24 delivery months (Dec 2026 → Nov 2028), valued on 2026-11-10:
 
-- **Monte Carlo** (with and without antithetic variates),
-- **Randomized quasi-Monte Carlo** with scrambled Sobol sequences, with and without a **Brownian bridge**,
-- **Kirk's approximation** (closed form).
+- a **strip of 24 monthly options** `Σ DF(T_i) max(SS_i − K, 0)`;
+- an **Asian call / put** on the average of the 24 monthly spreads.
 
-Questions: (Q1) strip price; (Q2) number of scenarios to reach RMSE ≤ 0.05 €/MWh for MC vs QMC;
-(Q3) validity domain of Kirk as a function of strike, correlation and maturity.
+Methods compared: **Monte Carlo** (plain and antithetic), **randomized QMC** (scrambled Sobol, with and without a
+**Brownian bridge**) and **Kirk's approximation**. Questions: (Q1) prices; (Q2) number of scenarios for
+RMSE ≤ 0.05 €/MWh, MC vs QMC; (Q3) validity domain of Kirk in strike, correlation and maturity.
+
+Full write-up (French): [`report/report.pdf`](report/report.pdf).
 
 ## Methodology
 
-- **Model**: log-price = deterministic seasonality + one Ornstein–Uhlenbeck factor per commodity, correlated
-  Brownian motions (ρ). Exact OU simulation on a weekly grid (156 steps). Mean level anchored on forward prices
-  (Cal forwards × historical monthly profile) so that E[S_t] = F(t).
-- **Calibration**: deseasonalisation (annual harmonics + weekday dummies for power), AR(1) on residuals →
-  κ, σ, ρ (historical measure).
-- **Kirk**: per month, with OU effective variances and effective correlation.
-- **QMC**: `scipy.stats.qmc.Sobol` (scrambled), hand-coded Brownian bridge with interleaved dimension ordering.
-- **Convergence**: reference = QMC 2^21 paths (4 scrambles); N = 2^8 … 2^18, 20 repetitions; RMSE, log-log slope, CPU time.
+- **Model**: each of the 48 monthly contracts is a martingale, `dF/F = σ sqrt(v) dW`, correlated by the 48×48
+  matrix of daily log-returns; one CIR variance factor per market (two-factor Heston, team note v3).
+  ξ = 0 gives a multi-contract **Black-76** model, simulated exactly on the 24 fixing dates (dimension 1 152).
+  Heston uses the daily scheme (22 steps per month, full truncation, dimension 14 256).
+- **Discounting**: €STR OIS bootstrap, log-linear discount factors.
+- **Kirk**: per month with Black-76 inputs; exact reference by Gauss–Hermite quadrature for Q3.
+- **Convergence**: R independent repetitions per N, RMSE vs a high-precision reference with a disjoint seed,
+  log-log slope, N and CPU time to reach the target.
+- κ, ξ estimated from weekly realised variance (indicative only); base case uses the team's values.
 
 ## Data
 
-Sourced from Bloomberg (Desktop API `blpapi` or BDH Excel export): EPEX German day-ahead baseload, TTF day-ahead,
-EEX German power and ICE Endex TTF Cal forwards, €STR and EUR swap curve, optionally EUA.
-**Raw Bloomberg data is not distributed in this repository** (licence). Tickers are listed in
-`data/bloomberg_tickers.csv`; only aggregated results are published.
+Bloomberg extraction shared by the team (`SS-OP-Datas.xlsx`: forward curves, 258 daily closes, 260-day historical
+vols, €STR OIS curve). **Raw Bloomberg data is not distributed in this repository** (licence): the workbook goes
+in `data/raw/` (git-ignored); only aggregated results are published. The previous OU spot-price engine is archived
+under tag `v0-ou-spot`.
 
 ## Results
 
+<!-- results:start -->
 | Quantity | Value |
 |---|---|
-| κ_P / κ_G (1/yr) | XXX / XXX |
-| σ_P / σ_G | XXX / XXX |
-| ρ | XXX |
-| Strip price — Kirk (€/MWh) | XXX |
-| Strip price — reference QMC (€/MWh) | XXX |
-| N for RMSE ≤ 0.05 — MC / MC antithetic / QMC / QMC + bridge | XXX / XXX / XXX / XXX |
-| Log-log slope — MC / QMC + bridge | XXX / XXX |
-| Max Kirk error (K, ρ, T grid) | XXX |
+| Strip — Black-76 QMC + bridge (€) | 219.272 ± 0.059 |
+| Strip — Kirk (€) | 221.210 |
+| Strip — Heston (€) | 220.114 ± 0.431 |
+| Asian call — Black-76 / Heston (€) | 4.343 / 4.379 |
+| Asian put — Black-76 / Heston (€) | 21.257 / 21.313 |
+| Log-log slope, strip — black76 | MC -0.52 / MC anti -0.51 / QMC -0.66 / QMC+bridge -0.61 |
+| N for RMSE ≤ 0.05, strip — black76 | MC 14,206,161 (extrap.) / MC anti 12,029,626 (extrap.) / QMC 452,704 (extrap.) / QMC+bridge 323,942 (extrap.) |
+| Log-log slope, asian_call — black76 | MC -0.57 / MC anti -0.51 / QMC -0.69 / QMC+bridge -0.61 |
+| N for RMSE ≤ 0.05, asian_call — black76 | MC 33,268 / MC anti 25,403 / QMC 5,725 / QMC+bridge 3,675 |
+| Log-log slope, strip — heston | MC -0.37 / QMC -0.48 |
+| N for RMSE ≤ 0.05, strip — heston | MC 606,868,393 (extrap.) / QMC 10,578,891 (extrap.) |
+| Log-log slope, asian_call — heston | MC -0.33 / QMC -0.50 |
+| N for RMSE ≤ 0.05, asian_call — heston | MC 185,135 (extrap.) / QMC 13,183 (extrap.) |
+| Max Kirk error (K, ρ, T grid) | +2.29% (K = 20, ρ = 0.9, T = 0.25) |
+<!-- results:end -->
+
+"extrap." = log-log line extended beyond the largest N tested (2^16 Black-76, 2^12 Heston). Heston extrapolations are
+unreliable: the reference standard error is close to the measured RMSE, which flattens the slopes.
+Drive v3 check: Black-76 call and Heston put reproduced within tolerance; Heston call off by 0.056 €, about
+1.3 combined standard errors (scramble noise in dimension 14 256).
 
 ## Repository structure
 
 ```
-CLAUDE.md            project guidelines
-PROGRESS.md          progress log
-config.yaml          all parameters
-data/                bloomberg_tickers.csv, bdh_template.xlsx (raw/ and processed/ are git-ignored)
-src/                 bbg, data_loader, seasonality, calibration, models, kirk, mc, qmc,
-                     brownian_bridge, payoff, convergence
-notebooks/           01_data → 05_sensitivities
-tests/               pytest suite (synthetic data, no Bloomberg dependency)
-outputs/figures/     PNG figures (300 dpi)
-outputs/tables/      CSV result tables
-report/              final report
+CLAUDE.md, PROGRESS.md   project guidelines and log
+config.yaml              all parameters
+docs/superpowers/        design spec and implementation plan
+src/                     market_data, curves, correlation, market, brownian_bridge, forward_model, products,
+                         kirk, pricer, mc, qmc, heston_calibration, figures, run_pricing, convergence,
+                         run_sensitivities, build_notebooks, build_report
+notebooks/               01_data → 05_sensitivities (thin wrappers over src/)
+tests/                   pytest suite (synthetic data only)
+outputs/figures/         PNG figures (300 dpi)
+outputs/tables/          CSV result tables
+report/                  report.html / report.pdf
 ```
 
 ## How to run
 
 ```bash
 python -m venv .venv
-.venv\Scripts\activate          # Windows  (source .venv/bin/activate on Linux/macOS)
-pip install numpy pandas scipy statsmodels matplotlib pyyaml openpyxl pytest jupyter
-# blpapi is distributed by Bloomberg, not PyPI:
-pip install --index-url=https://blpapi.bloomberg.com/repository/releases/python/simple/ blpapi
+.venv\Scripts\activate            # Windows (source .venv/bin/activate elsewhere)
+pip install -r requirements.txt
 pytest
-jupyter notebook notebooks/
+python -m src.run_pricing         # Q1  (needs data/raw/SS-OP-Datas.xlsx)
+python -m src.convergence all     # Q2
+python -m src.run_sensitivities   # Q3 + Heston sensitivity
+python -m src.build_report        # report/report.pdf (headless Chrome) + this Results section
 ```
-
-Data extraction requires a running, logged-in Bloomberg Terminal (Desktop API on `localhost:8194`).
-Without API access, use `data/bdh_template.xlsx` in Excel with the Bloomberg add-in and export the CSVs to `data/raw/`.
 
 ## Limitations
 
-- Volatility and mean reversion are historical (not risk-neutral / implied).
-- No jumps or spikes in the power price process.
-- No plant operational constraints (start-up costs, minimum run time).
-- Sobol efficiency degrades with high effective dimension.
-- Spark spread without CO₂ cost.
+- Historical (P-measure) volatilities, not implied; κ, ξ not identifiable on one year of data.
+- History levels inconsistent with the forward curve: history used only through returns.
+- 260-day annualised vols applied on ACT/365 time (team convention).
+- No jumps or spikes, no plant constraints, no CO₂ cost.
+- QMC loses most of its advantage in the 14 256-dimensional Heston simulation without a bridge.
