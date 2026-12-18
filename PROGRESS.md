@@ -301,3 +301,17 @@ Premiers constats (extraction) :
 2026-12-09 20:30 : Étape G terminée et fusionnée dans `main`. Prochaine action : écrire le plan de Calibration (`src/seasonality.py`, `src/calibration.py` : saisonnalité + AR(1) → κ, σ, ρ avec erreurs standard ; profil mensuel médian ; forwards mensuels = Cal × profil ; courbe €STR/OIS ; spec calibrée) en y intégrant les 4 points mineurs R7, puis le soumettre à Ben avant exécution.
 
 2026-12-09 21:00 : Fait — plan de Calibration rédigé (`docs/superpowers/plans/2026-12-09-calibration.md` : 5 tâches, décisions 1–9 dont shift c = 60, paires AR(1) à un jour, bootstrap OIS Act/360, points R7). Prochaine action : validation du plan par Ben (notamment c = 60 et traitement des week-ends gaz), puis exécution subagent-driven dans un worktree.
+
+## 2026-12-18 — Pivot : plus d'accès Bloomberg, modèle forward sur `SS-OP-Datas.xlsx`
+
+Décisions de Ben (brainstorming, spec `docs/superpowers/specs/2026-12-18-forward-model-design.md`) :
+- D1 Périmètre C : modèle forward du Drive (Alexandre, note v3) + protocole de comparaison du repo, deux produits (strip 24 options + asiatique).
+- D2 Données C : forwards et vols du classeur, date de valorisation 2026-11-10, historique utilisé uniquement via les rendements
+  (incohérence de niveaux : 1re ligne ≈ 0,97–0,99 × courbe, dernière 0,35–0,80 ×) — hypothèse documentée.
+- D3 Produit A : HR = 2,11, 24 mois (Déc 2026 → Nov 2028), K = 20 par défaut, pas d'`input()`.
+- D4 Modèle B : Heston/CIR (κ, ξ estimés sur variance réalisée) pour Q1 ; Black-76 = même moteur ξ = 0 pour Q2/Q3 ; convergence aussi en Heston.
+- D5 Existant C : OU spot + Bloomberg archivés sous le tag `v0-ou-spot` et retirés de `main` ; fig. 1 et `data_quality_summary.csv` conservés.
+- D6 Rapport B : nouveau rapport LaTeX dans `report/` (Tectonic, installation à valider).
+- Plan de calibration Bloomberg du 2026-12-09 : abandonné.
+Vérifications : code Drive relancé tel quel → call 4.4407 / put 21.3114 (K = 20), identique au PDF v3 ; DF(0, T24) = 0.94137 (OIS 2Y ≈ 3.06 %) correct.
+Environnement : `.venv` créé (sans blpapi ; JupyterLab non installé, chemins longs Windows) ; 53 tests verts sur l'ancien moteur.
