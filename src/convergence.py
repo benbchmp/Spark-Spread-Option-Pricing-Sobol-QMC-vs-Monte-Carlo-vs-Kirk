@@ -1,66 +1,57 @@
-"""Convergence protocol: RMSE vs a QMC reference, log-log slopes, time-to-accuracy (CLAUDE.md s.8)."""
+"""Convergence protocol (Q2): RMSE vs an RQMC reference, log-log slopes, time to accuracy.
+
+Run: python -m src.convergence [black76|heston|all]
+"""
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
-import matplotlib
-
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 from src.config import load_config
+from src.figures import AXIS, BLUE, GOLD, GREEN, ORANGE, RED, save, style_axes
+from src.market import build_market
 from src.mc import price_mc
-from src.payoff import PriceResult, StripSpec, kirk_strip
+from src.pricer import PricingCase, heston_params_from_cfg
 from src.qmc import price_qmc
-from src.synthetic import synthetic_spec
+from src.result import PriceResult
 
 METHODS = ("mc", "mc_antithetic", "qmc", "qmc_bridge")
-COLORS = {"mc": "#257de0", "mc_antithetic": "#f47230", "qmc": "#00b894", "qmc_bridge": "#f2a600"}
+COLORS = {"mc": BLUE, "mc_antithetic": ORANGE, "qmc": GREEN, "qmc_bridge": GOLD}
 LABELS = {"mc": "MC", "mc_antithetic": "MC antithétique", "qmc": "QMC Sobol",
           "qmc_bridge": "QMC Sobol + pont brownien"}
-GRID, AXIS = "#e6e6e6", "#8a8a8a"
+PRODUCT_LABELS = {"strip": "strip de 24 options mensuelles", "asian_call": "call asiatique"}
+MODEL_LABELS = {"black76": "Black-76", "heston": "Heston"}
 
 
-def price_with(method: str, spec: StripSpec, n_paths: int, seed, cfg: dict) -> PriceResult:
-    """Price the strip with one of METHODS (seed: int or SeedSequence)."""
-    batch = cfg["simulation"]["batch_log2"]
+def price_with(method: str, case: PricingCase, n_paths: int, seed, cfg: dict,
+               batch_log2: int) -> PriceResult:
+    """Price every value column with one of METHODS (seed: int or SeedSequence)."""
     if method in ("mc", "mc_antithetic"):
-        return price_mc(spec, n_paths, seed, antithetic=method == "mc_antithetic", batch_log2=batch)
+        return price_mc(case, n_paths, seed, method == "mc_antithetic", batch_log2)
     if method in ("qmc", "qmc_bridge"):
-        return price_qmc(spec, n_paths, seed, bridge=method == "qmc_bridge", batch_log2=batch,
-                         clip_eps=cfg["qmc"]["clip_eps"])
+        return price_qmc(case, n_paths, seed, method == "qmc_bridge", batch_log2, cfg["qmc"]["clip_eps"])
     raise ValueError(f"unknown method {method!r}; expected one of {METHODS}")
 
 
-def reference_price(spec: StripSpec, cfg: dict) -> PriceResult:
-    """Reference: QMC + bridge, 2**reference_log2_paths points, mean of independent scrambles."""
-    c = cfg["convergence"]
-    return price_qmc(spec, 2 ** c["reference_log2_paths"], cfg["qmc"]["seed"], bridge=True,
-                     batch_log2=cfg["simulation"]["batch_log2"], clip_eps=cfg["qmc"]["clip_eps"],
-                     n_scrambles=c["reference_n_scrambles"])
-
-
-def run_convergence(spec: StripSpec, cfg: dict, log2_paths: list[int],
-                    n_repetitions: int) -> pd.DataFrame:
-    """Price every method at every N, n_repetitions independent times (one seed child each).
-
-    Seed pairing: repetition r uses the r-th child of SeedSequence(simulation.seed) for both
-    mc and mc_antithetic, and the r-th child of SeedSequence(qmc.seed) for both qmc and
-    qmc_bridge (common random numbers within each family, for paired comparison). The same
-    child is reused at every N. The two families are not claimed to be independent of each
-    other: they are independent only if the two config seeds differ.
-    """
+def run_convergence(case: PricingCase, cfg: dict, log2_paths, n_repetitions: int, methods,
+                    batch_log2: int, products) -> pd.DataFrame:
+    """Every method x N x repetition; repetition r uses child r of SeedSequence(simulation.seed)
+    for MC methods and of SeedSequence(qmc.seed) for QMC methods (same child at every N)."""
+    cols = case.columns()
+    idx = {p: cols.index(p) for p in products}
     rows = []
-    for method in METHODS:
+    for method in methods:
         key = "simulation" if method.startswith("mc") else "qmc"
         children = np.random.SeedSequence(cfg[key]["seed"]).spawn(n_repetitions)
         for m in log2_paths:
             for rep, child in enumerate(children):
-                res = price_with(method, spec, 2 ** m, child, cfg)
-                rows.append((method, m, 2 ** m, rep, res.price, res.seconds))
-    return pd.DataFrame(rows, columns=["method", "log2_n", "n_paths", "rep", "price", "seconds"])
+                res = price_with(method, case, 2**m, child, cfg, batch_log2)
+                rows += [(method, m, 2**m, rep, p, float(res.price[i]), res.seconds) for p, i in idx.items()]
+    return pd.DataFrame(rows, columns=["method", "log2_n", "n_paths", "rep", "product", "price", "seconds"])
 
 
 def loglog_slope(n_paths: np.ndarray, rmse: np.ndarray) -> float:
@@ -69,7 +60,7 @@ def loglog_slope(n_paths: np.ndarray, rmse: np.ndarray) -> float:
 
 
 def paths_for_target(n_paths: np.ndarray, rmse: np.ndarray, target: float) -> float:
-    """N at the first crossing of rmse <= target (log-log linear interpolation); nan if never."""
+    """N at the first crossing of rmse <= target (log-log interpolation); nan if never."""
     hit = np.flatnonzero(rmse <= target)
     if hit.size == 0:
         return float("nan")
@@ -81,9 +72,7 @@ def paths_for_target(n_paths: np.ndarray, rmse: np.ndarray, target: float) -> fl
     return float(np.exp(x0 + (np.log(target) - y0) * (x1 - x0) / (y1 - y0)))
 
 
-def summarize(runs: pd.DataFrame, reference: float, target: float) -> pd.DataFrame:
-    """Per method x N: rmse, mean_seconds, rmse_x_time; per method (repeated): slope, n_for_target,
-    seconds_for_target (mean seconds log-log interpolated at n_for_target)."""
+def _summarize_one(runs: pd.DataFrame, reference: float, target: float) -> pd.DataFrame:
     runs = runs.assign(sq=(runs["price"] - reference) ** 2)
     g = runs.groupby(["method", "n_paths"], as_index=False).agg(
         log2_n=("log2_n", "first"), rmse=("sq", lambda s: float(np.sqrt(s.mean()))),
@@ -102,86 +91,74 @@ def summarize(runs: pd.DataFrame, reference: float, target: float) -> pd.DataFra
     return out.sort_values(["method", "n_paths"]).reset_index(drop=True)
 
 
-def _style(ax: plt.Axes) -> None:
-    """Recessive grid, muted axes, no top/right spines."""
-    ax.grid(True, which="major", color=GRID, linewidth=0.8)
-    ax.set_axisbelow(True)
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
-    for side in ("left", "bottom"):
-        ax.spines[side].set_color(AXIS)
-    ax.tick_params(colors=AXIS)
+def summarize(runs: pd.DataFrame, reference: dict, target: float) -> pd.DataFrame:
+    """Per product x method x N: rmse, mean_seconds, rmse_x_time, slope, n/seconds for target."""
+    parts = []
+    for product, d in runs.groupby("product", sort=False):
+        s = _summarize_one(d, reference[product], target)
+        s.insert(0, "product", product)
+        parts.append(s)
+    return pd.concat(parts, ignore_index=True)
 
 
-def _plot_methods(ax: plt.Axes, summary: pd.DataFrame, xcol: str) -> None:
+def _plot(summary: pd.DataFrame, xcol: str, path: Path, dpi: int, target: float, title: str,
+          xlabel: str, guide: bool) -> None:
+    fig, ax = plt.subplots(figsize=(8, 5.5), facecolor="white")
     for method in METHODS:
         d = summary[summary["method"] == method]
-        ax.plot(d[xcol], d["rmse"], color=COLORS[method], linewidth=2, marker="o", markersize=8,
+        if d.empty:
+            continue
+        ax.plot(d[xcol], d["rmse"], color=COLORS[method], lw=2, marker="o", ms=7,
                 label=f"{LABELS[method]} (pente {d['slope'].iloc[0]:.2f})")
-
-
-def plot_convergence(summary: pd.DataFrame, path: str | Path, dpi: int, target: float) -> None:
-    """Figure 3: log-log RMSE vs N, N^-1/2 guide and target line."""
-    fig, ax = plt.subplots(figsize=(8, 5.5), facecolor="white")
-    _plot_methods(ax, summary, "n_paths")
-    mc = summary[summary["method"] == "mc"]
-    n = mc["n_paths"].to_numpy(float)
-    ax.plot(n, mc["rmse"].iloc[0] * (n / n[0]) ** -0.5, "--", color=AXIS, linewidth=1.5,
-            label="guide $N^{-1/2}$")
-    ax.axhline(target, color="#c0392b", linewidth=1.5, linestyle=":", label=f"cible {target} €/MWh")
-    ax.set(xscale="log", yscale="log", xlabel="Nombre de chemins N", ylabel="RMSE vs référence (€/MWh)",
-           title="Convergence du prix du strip (paramètres synthétiques)")
-    _style(ax)
+    if guide:
+        first = summary[summary["method"] == summary["method"].iloc[0]]
+        n = first["n_paths"].to_numpy(float)
+        ax.plot(n, first["rmse"].iloc[0] * (n / n[0]) ** -0.5, "--", color=AXIS, lw=1.5, label="guide $N^{-1/2}$")
+    ax.axhline(target, color=RED, lw=1.5, ls=":", label=f"cible {target} €/MWh")
+    ax.set(xscale="log", yscale="log", xlabel=xlabel, ylabel="RMSE vs référence (€/MWh)", title=title)
+    style_axes(ax)
     ax.legend(frameon=False)
-    fig.tight_layout()
-    fig.savefig(path, dpi=dpi, facecolor="white")
-    plt.close(fig)
+    save(fig, path, dpi)
 
 
-def plot_time_to_accuracy(summary: pd.DataFrame, path: str | Path, dpi: int, target: float) -> None:
-    """Figure 4: log-log RMSE vs mean CPU seconds (lower-left is better)."""
-    fig, ax = plt.subplots(figsize=(8, 5.5), facecolor="white")
-    _plot_methods(ax, summary, "mean_seconds")
-    ax.axhline(target, color="#c0392b", linewidth=1.5, linestyle=":", label=f"cible {target} €/MWh")
-    ax.set(xscale="log", yscale="log", xlabel="Temps CPU moyen (s)", ylabel="RMSE vs référence (€/MWh)",
-           title="Temps pour atteindre une précision donnée (paramètres synthétiques)")
-    _style(ax)
-    ax.legend(frameon=False)
-    fig.tight_layout()
-    fig.savefig(path, dpi=dpi, facecolor="white")
-    plt.close(fig)
-
-
-def run_protocol(cfg: dict, log2_paths: list[int], n_repetitions: int, out_tables: Path,
-                 out_figures: Path) -> pd.DataFrame:
-    """Full protocol on the synthetic spec; writes 2 tables and 2 figures, returns the summary."""
-    spec = synthetic_spec(cfg)
-    ref = reference_price(spec, cfg)
-    kirk = float(kirk_strip(spec).sum())
-    target = cfg["convergence"]["rmse_target_eur_mwh"]
-    runs = run_convergence(spec, cfg, log2_paths, n_repetitions)
-    summary = summarize(runs, ref.price, target)
-    summary["reference"], summary["kirk_strip"] = ref.price, kirk
-    summary["reference_minus_kirk"] = ref.price - kirk
-    out_tables.mkdir(parents=True, exist_ok=True)
-    out_figures.mkdir(parents=True, exist_ok=True)
-    runs.to_csv(out_tables / "convergence_synthetic.csv", index=False)
-    summary.to_csv(out_tables / "convergence_summary_synthetic.csv", index=False)
-    dpi = cfg["outputs"]["dpi"]
-    plot_convergence(summary, out_figures / "fig3_convergence_loglog_synthetic.png", dpi, target)
-    plot_time_to_accuracy(summary, out_figures / "fig4_time_to_accuracy_synthetic.png", dpi, target)
-    print(f"reference = {ref.price:.4f}  kirk strip = {kirk:.4f}  reference - kirk = {ref.price - kirk:+.4f}")
-    print(summary.drop_duplicates("method")[["method", "slope", "n_for_target", "seconds_for_target"]]
-          .to_string(index=False))
+def run_protocol(case: PricingCase, cfg: dict, section: str, out_tables: Path, out_figures: Path) -> pd.DataFrame:
+    """Reference, runs, summary, 2 tables and 2 figures per product for one model section."""
+    c, conv = cfg["convergence"][section], cfg["convergence"]
+    products, target, dpi = tuple(conv["products"]), conv["rmse_target_eur_mwh"], cfg["outputs"]["dpi"]
+    ref = price_qmc(case, 2 ** c["reference_log2_paths"], cfg["qmc"]["reference_seed"],
+                    c["reference_bridge"], c["batch_log2"], cfg["qmc"]["clip_eps"], c["reference_n_scrambles"])
+    cols = case.columns()
+    reference = {p: float(ref.price[cols.index(p)]) for p in products}
+    runs = run_convergence(case, cfg, range(c["log2_paths_min"], c["log2_paths_max"] + 1),
+                           c["n_repetitions"], tuple(c["methods"]), c["batch_log2"], products)
+    summary = summarize(runs, reference, target)
+    summary["reference"] = summary["product"].map(reference)
+    summary["reference_stderr"] = summary["product"].map({p: float(ref.stderr[cols.index(p)]) for p in products})
+    runs.to_csv(out_tables / f"convergence_{section}.csv", index=False)
+    summary.to_csv(out_tables / f"convergence_summary_{section}.csv", index=False)
+    pre = c["figure_prefix"]
+    for p in products:
+        s = summary[summary["product"] == p]
+        name = f"{MODEL_LABELS[section]}, {PRODUCT_LABELS[p]}"
+        _plot(s, "n_paths", out_figures / f"fig3{pre}_convergence_{section}_{p}.png", dpi, target,
+              f"Convergence — {name}", "Nombre de chemins N", True)
+        _plot(s, "mean_seconds", out_figures / f"fig4{pre}_time_to_accuracy_{section}_{p}.png", dpi, target,
+              f"Temps pour une précision donnée — {name}", "Temps CPU moyen (s)", False)
+    print(summary.drop_duplicates(["product", "method"])[
+        ["product", "method", "slope", "n_for_target", "seconds_for_target"]].to_string(index=False))
     return summary
 
 
 def main() -> None:
-    """Run the full convergence protocol from config.yaml."""
     cfg = load_config()
-    c, o = cfg["convergence"], cfg["outputs"]
-    run_protocol(cfg, list(range(c["log2_paths_min"], c["log2_paths_max"] + 1)), c["n_repetitions"],
-                 Path(o["tables_dir"]), Path(o["figures_dir"]))
+    which = sys.argv[1] if len(sys.argv) > 1 else "all"
+    market, _ = build_market(cfg)
+    k = cfg["product"]["strike_eur_mwh"]
+    cases = {"black76": PricingCase(market, k),
+             "heston": PricingCase(market, k, "heston", heston_params_from_cfg(cfg))}
+    tables, figures = Path(cfg["outputs"]["tables_dir"]), Path(cfg["outputs"]["figures_dir"])
+    for section in (cases if which == "all" else [which]):
+        run_protocol(cases[section], cfg, section, tables, figures)
 
 
 if __name__ == "__main__":

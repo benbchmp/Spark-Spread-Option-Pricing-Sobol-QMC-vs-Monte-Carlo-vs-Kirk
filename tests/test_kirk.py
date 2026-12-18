@@ -2,8 +2,7 @@ import numpy as np
 import pytest
 from scipy.stats import norm
 
-from src.kirk import kirk_price, margrabe_price, ou_effective_moments
-from src.models import OUParams, TwoFactorParams
+from src.kirk import kirk_price, margrabe_price
 
 
 def test_kirk_zero_strike_equals_margrabe():  # mandatory test 1
@@ -27,14 +26,3 @@ def test_kirk_rejects_nonpositive_effective_strike():
     with pytest.raises(ValueError):
         kirk_price(90.0, 35.0, 2.0, -80.0, 0.1, 0.1, 0.5, 1.0)
 
-
-def test_effective_rho_tends_to_rho_for_equal_kappas():
-    p = TwoFactorParams(OUParams(3.0, 1.0), OUParams(3.0, 0.5), 0.7)
-    _, _, r = ou_effective_moments(p, np.array([0.5, 3.0]))
-    np.testing.assert_allclose(r, 0.7, rtol=1e-12)
-
-
-def test_effective_rho_zero_at_zero_maturity():
-    p = TwoFactorParams(OUParams(3.0, 1.0), OUParams(2.0, 0.5), 0.7)
-    vp, vg, r = ou_effective_moments(p, np.array([0.0]))
-    assert vp[0] == 0.0 and vg[0] == 0.0 and r[0] == 0.0

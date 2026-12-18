@@ -316,3 +316,9 @@ Décisions de Ben (brainstorming, spec `docs/superpowers/specs/2026-12-18-forwar
 Vérifications : code Drive relancé tel quel → call 4.4407 / put 21.3114 (K = 20), identique au PDF v3 ; DF(0, T24) = 0.94137 (OIS 2Y ≈ 3.06 %) correct.
 Environnement : `.venv` créé (sans blpapi ; JupyterLab non installé, chemins longs Windows) ; 53 tests verts sur l'ancien moteur.
 - Plan d'implémentation écrit : `docs/superpowers/plans/2026-12-18-forward-model.md` (17 tâches). Point à valider : κ, ξ non identifiables sur 1 an → cas de base Heston = valeurs du Drive, estimations indicatives.
+
+## 2026-12-18 — Implémentation modèle forward (journal)
+- Tâches 1–10 : tag `v0-ou-spot` (6e9be12), branche `feat/forward-model`, moteur OU/Bloomberg retiré ; marché, OIS, corrélation, Black-76 (pont brownien non uniforme), Heston journalier, produits, Kirk + quadrature exacte, MC/QMC génériques, estimateur κ/ξ (62 tests verts).
+- Délai 17h : tailles de convergence réduites (Black-76 N = 2^8…2^16, R = 10, référence 2^19×4 ; Heston N = 2^7…2^12, R = 8) ; les 4 calculs tournent en parallèle (temps CPU absolus gonflés, comparaison relative valable).
+- Résultats (16h25) : strip Black-76 219,27 ± 0,06 €, Kirk 221,21 € (+0,9 %), Heston 220,11 ± 0,43 € ; call asiatique 4,343 (B76) / 4,379 (Heston). Contrôle Drive : call B76 et put Heston OK, call Heston −0,056 € (≈ 1,3 erreur type, bruit de brouillage). Convergence B76 : pentes MC ≈ −0,5, QMC −0,6/−0,7 ; cible 0,05 atteinte pour l'asiatique (QMC + pont 3 675 vs MC 33 268), non atteinte pour le strip à 2^16 (extrapolé ≈ 3,2e5 QMC + pont vs 1,4e7 MC). Kirk : erreur max +2,3 % (K = 20, ρ = 0,9).
+- Rapport : pas de moteur LaTeX (installation de Tectonic refusée) → `src/build_report.py` (HTML → PDF par Chrome headless), chiffres lus dans `outputs/tables`. README et CLAUDE.md mis à jour, notebooks exécutés.

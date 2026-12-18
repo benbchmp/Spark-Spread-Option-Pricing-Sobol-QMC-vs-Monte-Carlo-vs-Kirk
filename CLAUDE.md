@@ -7,76 +7,52 @@
 
 ## 1. Objective and research questions
 
-Price a long-dated option on the **German spark spread** (no CO₂ cost) (German baseload power vs TTF gas)
-with three methods and compare accuracy, convergence speed and CPU time:
+Price options on the **German spark spread** (no CO₂ cost), German baseload power forwards (EEX) vs TTF gas
+futures (ICE), with several methods, and compare accuracy, convergence speed and CPU time:
 
 - classical Monte Carlo (MC), with and without antithetic variates;
 - randomized quasi-Monte Carlo (QMC) with scrambled Sobol, with and without Brownian bridge;
-- Kirk's closed-form approximation.
+- Kirk's closed-form approximation (strip only).
 
-Research questions:
+Since 2026-12-18 (no Bloomberg access): forward-curve model of the team Drive (note v3) on the workbook
+`SS-OP-Datas.xlsx`. Spec: `docs/superpowers/specs/2026-12-18-forward-model-design.md`. The old OU spot engine
+is archived under tag `v0-ou-spot`.
 
-- **Q1**: price of a strip of 36 monthly spark spread options.
+- **Q1**: price of a strip of 24 monthly spark spread options and of an Asian call/put on the average spread.
 - **Q2**: number of scenarios needed for RMSE ≤ 0.05 €/MWh, MC vs QMC (with and without bridge).
 - **Q3**: validity domain of Kirk: error as a function of K, ρ, T.
 
 ## 2. Product
 
-- Monthly payoff: `max(P_m − H·G_m − K, 0)` with `H = 2` (heat rate, MWh_gas/MWh_el), `K = 3 €/MWh`.
-- 36 consecutive monthly options, starting the month after the valuation date.
-- `P_m`, `G_m`: monthly average of simulated spot (weekly grid points falling in month m) — **to be confirmed
-  by Ben** (alternative: spot at end of month m). Units: €/MWh for both.
-- Valuation date = last available data date.
-- Discounting with the €STR / EUR swap curve (log-linear interpolation of discount factors), payment at end of month m.
-- All numbers in `config.yaml` (`product:` section).
+- 24 delivery months Dec 2026 → Nov 2028; heat rate H = 2.11; default strike K = 20 €/MWh (`product:` in config).
+- Monthly spread SS_i = F_P,i(T_i) − H·F_G,i(T_i), fixing T_i = last business day before the delivery month (ACT/365).
+- Strip: Σ_i DF(T_i) max(SS_i − K, 0). Asian: DF(T_24) max(mean_i SS_i − K, 0) and the put.
+- Valuation date = last history date (2026-11-10). Discounting: €STR OIS bootstrap, log-linear DF.
 
 ## 3. Model
 
-For each commodity i ∈ {P, G}:
-
 ```
-ln S_i(t) = f_i(t) + X_i(t)
-dX_i = −κ_i X_i dt + σ_i dW_i,     d⟨W_P, W_G⟩ = ρ dt
+dF_a / F_a = σ_a sqrt(v_c(a)) dW_a,   d<W_a, W_b> = R_ab dt   (R: 48×48 from daily log-returns)
+dv_c = κ_c (1 − v_c) dt + ξ_c sqrt(v_c) dZ_c,  v_c(0) = 1,  c ∈ {P, G}
 ```
 
-- `f_i(t)`: deterministic seasonality + level.
-- `X_i`: Ornstein–Uhlenbeck factor (equivalently `d ln S = κ(θ(t) − ln S)dt + σ dW`).
-- **Exact OU simulation** (no Euler):
-  `X(t+Δ) = X(t)·e^{−κΔ} + σ·sqrt((1−e^{−2κΔ})/(2κ))·Z`, with correlated Z built from the exact
-  conditional covariance `ρσ_Pσ_G(1−e^{−(κ_P+κ_G)Δ})/(κ_P+κ_G)`.
-- Weekly grid, 156 steps (`model.n_steps`, configurable).
-- **Forward anchoring**: θ(t) / f_i(t) chosen deterministically so that `E[S_i(t)] = F_i(month(t))`, i.e.
-  `f_i(t) = ln F_i(m) − ½·Var[X_i(t)]` (with X(0) = current deviation, its mean term included).
-  Monthly forward `F_i(m)` = Cal-year forward × historical monthly seasonal profile normalised to mean 1 within each year.
-- **Volatility σ and mean reversion κ are HISTORICAL (P-measure), not implied.** Only the level is
-  risk-neutral (anchored on forwards). This is a stated limitation.
+- Black-76 = ξ = 0: exact simulation on the 24 fixing dates (W = L·B), dimension 1 152, optional bridge.
+- Heston: Drive daily scheme (22 steps per fixing interval, full truncation, per-month Cholesky of the
+  augmented [Z_P, Z_G, alive contracts] matrix), dimension 14 256, no bridge.
+- σ_a: workbook 260-day historical vols (P-measure; applied on ACT/365 time — stated limitation).
 
 ## 4. Calibration
 
-- Daily data, 5–8 years (target 2017 → today).
-- Deseasonalise ln S: constant + annual harmonics (`model.harmonics`) + linear trend (optional) +
-  day-of-week dummies for power (weekends/holidays).
-- AR(1) on the residual: `x_{t+1} = a + b·x_t + ε` → `κ = −ln(b)/dt`,
-  `σ = sd(ε)·sqrt(2κ/(1−b²))` (exact OU mapping), `dt = 1/365` (calendar days, configurable).
-- ρ = correlation of the AR(1) residuals ε_P, ε_G on common dates.
-- **Negative power prices**: log is undefined. Default treatment (`data.negative_power_prices`):
-  `keep_and_shift` — model ln(P + c) with c > |min P| documented in config; alternative `filter`
-  (drop days with P ≤ 0) — report the share of removed days. The choice must be logged in PROGRESS.md
-  "Décisions prises" and validated by Ben.
-- Report κ, half-life ln2/κ, σ, ρ with standard errors.
+- R from the 257 daily log-returns of the 48 contracts; PD check (repair by eigenvalue floor if needed).
+- Workbook history levels are inconsistent with the forward curve: history used ONLY through returns (decision D2).
+- κ, ξ: moment estimator on weekly realised variance (`src/heston_calibration.py`), reported as indicative
+  only (not identifiable on one year). Base case = Drive values κ = (2, 1.5), ξ = (0.8, 0.6).
 
 ## 5. Kirk
 
-Per month m with maturity T_m:
-
-- Effective variances: `v_i = σ_i²(1 − e^{−2κ_i T})/(2κ_i)`.
-- Effective covariance: `c = ρσ_Pσ_G(1 − e^{−(κ_P+κ_G)T})/(κ_P+κ_G)`; effective correlation
-  `ρ_eff = c / sqrt(v_P v_G)`.
-- Kirk: `F2' = H·F_G + K`, `w = H·F_G/F2'`,
-  `σ_K² = v_P − 2ρ_eff·sqrt(v_P v_G)·w + v_G·w²` (total variance, no extra T),
-  `d1 = [ln(F_P/F2') + ½σ_K²]/σ_K`, `d2 = d1 − σ_K`,
-  `price = DF·[F_P N(d1) − F2' N(d2)]`.
-- K = 0 must reduce to Margrabe.
+Per month i (Black-76 inputs): total variances σ_P,i² T_i, σ_G,i² T_i, ρ_i = R[P_i, G_i], DF(T_i).
+`F2 = H·F_G + K`, `w = H·F_G/F2`, `σ_K² = v_P − 2ρ sqrt(v_P v_G) w + v_G w²`, Black on F_P / F2.
+K = 0 must reduce to Margrabe. Exact reference for Q3: Gauss–Hermite quadrature conditional on gas.
 
 ## 6. Monte Carlo
 
@@ -86,50 +62,43 @@ Per month m with maturity T_m:
 
 ## 7. Quasi-Monte Carlo
 
-- `scipy.stats.qmc.Sobol(d, scramble=True, seed=...)`, `d = 2 × n_steps`.
+- `scipy.stats.qmc.Sobol(d, scramble=True, seed=...)`, `d` = 1 152 (Black-76) or 14 256 (Heston).
 - N must be a power of 2 → raise `ValueError` otherwise (use `random_base2(m)`).
-- Normal shocks via `scipy.stats.norm.ppf` (clip u to (ε, 1−ε)).
-- **Brownian bridge** coded by hand (`src/brownian_bridge.py`): order = terminal, mid, quarters, … for each
-  factor, **interleaved**: Sobol coordinate 0 → terminal of P, 1 → terminal of G, 2 → mid of P, 3 → mid of G, …
-- Correlation applied to the Brownian increments after the bridge (Cholesky on (P, G)).
+- Normal shocks via `scipy.special.ndtri` (clip u to (ε, 1−ε)).
+- **Brownian bridge** coded by hand (`src/brownian_bridge.py`) on the non-uniform fixing grid: order = terminal,
+  mid, quarters, … for each of the 48 components, ordered level by level (coordinates 0–47 = terminals, 48–95 = mids, …).
+- Correlation applied after the bridge: W = L·B (Cholesky of R). Black-76 only.
 - Also run QMC **without bridge** (sequential construction) for comparison.
 - Randomized QMC error estimated from independent scrambles.
 
 ## 8. Convergence protocol
 
-- Reference price: QMC + bridge, 2^21 paths, mean of 4 independent scrambles.
-- N = 2^8 … 2^18; R = 20 independent repetitions (MC seeds / QMC scrambles).
+- Reference: QMC + bridge 2^19 × 4 scrambles (Black-76), QMC 2^15 × 4 (Heston), disjoint seed.
+- Black-76: N = 2^8 … 2^16, R = 10; Heston: N = 2^7 … 2^12, R = 8 (reduced for the 2026-12-18 deadline; configurable).
 - Metrics: RMSE vs reference, log-log slope (expected ≈ −0.5 MC, closer to −1 QMC), N for RMSE ≤ 0.05 €/MWh,
   CPU time (`time.perf_counter`), work-normalised error (RMSE × time).
 - Methods: MC, MC antithetic, QMC no-bridge, QMC bridge.
 
 ## 9. Sensitivities
 
-- K ∈ {0, 3, 10, 20}; ρ ∈ {0.3, 0.5, 0.7, 0.9}; T ∈ {1, 3, 5} years; κ_P × {0.5, 1, 2}.
-- For each: Kirk vs reference (QMC bridge) error, absolute and relative.
+- Kirk vs exact quadrature: K ∈ {0, 3, 10, 20}; ρ ∈ {0.3, 0.5, 0.7, 0.9}; T ∈ {0.25, 1, 2} years.
+- Heston: ξ × {0, 0.5, 1, 2}, κ × {0.5, 1, 2}.
 
 ## 10. Data
 
-| Data | Use | Bloomberg ticker | Field | Freq | Period | Status |
-|---|---|---|---|---|---|---|
-| German power day-ahead baseload (EPEX auction) | calibration κ_P, σ_P, seasonality | LPXBHRBS Index | PX_LAST | daily | 2017→today | VALIDATED |
-| TTF day-ahead / spot | calibration κ_G, σ_G, ρ | EEDATTF1 Index | PX_LAST | daily | 2017→today | VALIDATED |
-| DE power Cal+1, Cal+2, Cal+3 (EEX) | forward level | ELGBYR1/2/3 Index (rolling) | PX_LAST | daily | 2017→today | VALIDATED |
-| TTF Cal+1, Cal+2, Cal+3 (ICE Endex) | forward level | TTFGCY1/2/3 Index (rolling) | PX_LAST | daily | 2017→today | VALIDATED |
-| €STR overnight | discounting (short end) | ESTRON Index | PX_LAST | daily | 2019-10→today | VALIDATED |
-| EUR swap curve (€STR OIS 1Y–5Y) | discounting | EESWE1…5 Curncy (series eur_ois_1y…5y) | PX_LAST | daily | 2019-10→today | VALIDATED |
-| EUA Dec (optional) | context / clean spread | TBD | PX_LAST | daily | 2017→today | À CONFIRMER |
+| Sheet of `SS-OP-Datas.xlsx` | Content | Use |
+|---|---|---|
+| GER-P-FWD | EEX DE baseload monthly fair values (`ELGBM <M><YY> BCFV Index`) | F_P,i(0) |
+| GER-G-FWD | ICE TTF monthly futures (`LFT<M><Y> Comdty`, LastTrade / Close) | F_G,i(0) |
+| GER-P&G-HP | 258 daily closes of the 48 contracts | returns → R, κ/ξ |
+| GER-P&G-HVG | 260-day historical vols (%) | σ_a |
+| EUR-ESTR-OIS | €STR OIS par rates 1W → 50Y (%) | discount curve |
 
 Rules:
 
-- **Never invent a ticker.** Every ticker is found via `//blp/instruments` (`instrumentListRequest`) or
-  validated with reference fields (NAME, SECURITY_DES, EXCH_CODE, CRNCY, FUT_CONT_SIZE, …), then marked
-  "À CONFIRMER" until Ben validates it. The source of truth is `data/bloomberg_tickers.csv`.
-- Prefer TTF day-ahead/spot over a generic front-month future (roll jumps).
 - **Bloomberg data is NEVER pushed to GitHub** (licence): `data/raw/`, `data/processed/`, Excel files with data are git-ignored.
-  Only extraction scripts, ticker list, and aggregated results (figures, tables) are versioned.
-- Each series is downloaded once per day; if today's CSV exists in `data/raw/`, do not re-download (quotas).
-- Fallback (mode B) when the API is down: `data/bdh_template.xlsx` with BDH formulas, manual CSV export to `data/raw/`.
+  Only scripts and aggregated results (figures, tables) are versioned; raw quotes go to `outputs/cache/` (ignored).
+- Never invent a ticker.
 
 ## 11. Code conventions
 
@@ -138,14 +107,16 @@ Rules:
 - Fixed seeds; numpy vectorisation (no Python loop over paths).
 - Figures: PNG, 300 dpi, `outputs/figures/<explicit_name>.png`. Tables: CSV in `outputs/tables/`.
 
-## 12. Mandatory tests (pytest, never depend on Bloomberg — synthetic data only)
+## 12. Mandatory tests (pytest, synthetic data only — never the workbook)
 
-1. Kirk with K = 0 equals Margrabe.
-2. MC ≈ Kirk within ±3 standard errors when K = 0.
-3. Simulated OU mean equals the analytical mean.
+1. Kirk with K = 0 equals Margrabe (and quadrature equals Margrabe).
+2. MC ≈ Kirk within ±3 standard errors when K = 0 (Black-76).
+3. Martingale: E[F_a(T_a)] = F_a(0) (Black-76 and Heston).
 4. σ → 0 gives the intrinsic payoff.
-5. Brownian bridge reproduces Var[W_t] = t at every date.
+5. Brownian bridge reproduces Var[W_t] = t and Cov = min(s, t) on a non-uniform grid.
 6. Sobol with N not a power of 2 raises an error.
+7. Heston with ξ = 0 equals Black-76; mean of v ≈ 1.
+8. Asian put-call parity; OIS bootstrap reprices par swaps; ticker parsing; correlation repair.
 
 ## 13. Git workflow
 
@@ -164,16 +135,15 @@ Rules:
 
 ## 15. Final deliverables
 
-- Reproducible notebooks (01 → 05).
-- Report, 10–15 pages (`report/`).
-- 5 key figures: (1) series and seasonality; (2) simulated paths; (3) log-log convergence MC / QMC no-bridge /
-  QMC bridge; (4) time to reach a given accuracy; (5) Kirk error vs K and ρ.
+- Reproducible notebooks (01 → 05), thin wrappers over `src/` entry points.
+- Report (`report/report.pdf`, built by `python -m src.build_report`).
+- Figures: (1) market context; (2) forward curves and simulated spreads; (3) log-log convergence;
+  (4) time to accuracy; (5) Kirk error vs K and ρ.
 - README with numerical results.
 
 ## 16. Limitations to document
 
-- Historical (P-measure) volatility and mean reversion, not risk-neutral/implied.
-- No jumps / spikes on power.
-- No plant technical constraints (start-up costs, minimum run time, ramping).
-- Sobol loses efficiency when the effective dimension is high (bridge mitigates, does not remove).
-- No CO₂ cost (dark/clean spread) unless EUA is added.
+- Historical (P-measure) volatility, not implied; κ, ξ not identifiable on one year.
+- History / forward-curve level inconsistency (D2); 260-day vs ACT/365 time.
+- No jumps / spikes; no plant constraints; no CO₂ cost.
+- Sobol loses efficiency in high dimension (Heston: 14 256, no bridge).

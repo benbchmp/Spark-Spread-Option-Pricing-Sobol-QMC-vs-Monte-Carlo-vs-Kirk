@@ -1,62 +1,93 @@
 # Single source of truth for all parameters. No magic numbers in src/.
-
-bloomberg:
-  host: localhost
-  port: 8194
-  timeout_ms: 30000
-  max_search_results: 20
-  default_field: PX_LAST
-  periodicity: DAILY
+# Data: SS-OP-Datas.xlsx (Bloomberg extract shared on the team Drive), never committed (data/raw/).
 
 data:
-  tickers_file: data/bloomberg_tickers.csv
-  raw_dir: data/raw
-  processed_dir: data/processed
-  start_date: "2017-01-01"
-  end_date: null            # null = today
-  negative_power_prices: keep_and_shift   # options: keep_and_shift | filter ; see CLAUDE.md §4
-  power_shift_eur_mwh: null # set after inspecting data (min price + margin)
-  qc_max_gap_days: 5        # data quality: flag holes longer than this (calendar days)
-  qc_jump_log_return: 0.3   # data quality: flag |daily log-return| above this
+  workbook: data/raw/SS-OP-Datas.xlsx
+  valuation_date: null          # null = last date of the price history (2026-11-10)
+  sheets:
+    power_fwd: GER-P-FWD
+    gas_fwd: GER-G-FWD
+    ois: EUR-ESTR-OIS
+    hist_prices: GER-P&G-HP
+    hist_vol: GER-P&G-HVG
+  power_suffix: Index
+  gas_suffix: Comdty
+  day_count: 365.0              # ACT/365 diffusion time
+  ois_day_count: 360.0          # ACT/360 OIS accruals
 
 product:
-  heat_rate: 2.0            # H
-  strike_eur_mwh: 3.0       # K
-  n_months: 36
-  valuation_date: null      # null = last data date
-  discount_curve: estr_swap
-  fixing: month_end          # month_end | monthly_mean (decided 2026-12-09: month_end)
+  heat_rate: 2.11
+  n_months: 24
+  strike_eur_mwh: 20.0
 
-model:
-  steps_per_year: 52        # weekly grid
-  harmonics: 2              # annual harmonics in seasonality
-  power_weekday_dummies: true
-  day_count: 365.0
+heston:                         # base case = Drive placeholders (estimates are reported only)
+  kappa: [2.0, 1.5]             # [power, gas]
+  xi: [0.8, 0.6]
+  rho_vol: 0.0
+  leverage: [0.0, 0.0]
+  steps_per_month: 22
+  calibration:
+    block_days: 5
+    trading_days_per_year: 260.0
+    noise_correction: true
 
 simulation:
-  seed: 20261209
-  antithetic: [false, true]
-  batch_log2: 15
+  seed: 20261218
 
 qmc:
-  scramble: true
-  seed: 20261209
-  bridge: [false, true]
+  seed: 20261219
+  reference_seed: 20261220
   clip_eps: 1.0e-12
 
+pricing:
+  log2_paths: 16
+  n_scrambles: 8
+  heston_log2_paths: 14
+  heston_n_scrambles: 4
+  figure_log2_paths: 12
+
+drive_check:                    # Drive pricer v3, K = 20, Sobol seed 42, 2^16 scenarios
+  seed: 42
+  log2_paths: 16
+  call: 4.4407
+  put: 21.3114
+  black76_call: 4.3478
+  tol_call: 0.05
+  tol_put: 0.25
+
 convergence:
-  reference_log2_paths: 21
-  reference_n_scrambles: 4
-  log2_paths_min: 8
-  log2_paths_max: 18
-  n_repetitions: 20
   rmse_target_eur_mwh: 0.05
+  products: [strip, asian_call]
+  black76:
+    methods: [mc, mc_antithetic, qmc, qmc_bridge]
+    log2_paths_min: 8
+    log2_paths_max: 16
+    n_repetitions: 10
+    reference_log2_paths: 19
+    reference_n_scrambles: 4
+    reference_bridge: true
+    batch_log2: 13
+    figure_prefix: ""
+  heston:
+    methods: [mc, qmc]
+    log2_paths_min: 7
+    log2_paths_max: 12
+    n_repetitions: 8
+    reference_log2_paths: 15
+    reference_n_scrambles: 4
+    reference_bridge: false
+    batch_log2: 11
+    figure_prefix: "b"
 
 sensitivities:
   strike: [0.0, 3.0, 10.0, 20.0]
   rho: [0.3, 0.5, 0.7, 0.9]
-  maturity_years: [1, 3, 5]
-  kappa_power_multiplier: [0.5, 1.0, 2.0]
+  maturity_years: [0.25, 1.0, 2.0]
+  kirk_month_index: 12          # Dec 2027
+  xi_multiplier: [0.0, 0.5, 1.0, 2.0]
+  kappa_multiplier: [0.5, 1.0, 2.0]
+  heston_log2_paths: 12
+  heston_n_scrambles: 4
 
 outputs:
   figures_dir: outputs/figures
@@ -64,13 +95,7 @@ outputs:
   cache_dir: outputs/cache
   dpi: 300
 
-synthetic:                    # placeholder parameters until calibration (Task "Calibration")
-  power: {kappa: 20.0, sigma: 2.0, forward: 90.0}
-  gas:   {kappa: 3.0,  sigma: 0.6, forward: 35.0}
-  rho: 0.5
-  rate: 0.02
-
 tests:
-  n_paths_mc: 200000
   n_sigma: 3.0
   n_months_small: 6
+  log2_paths_mc: 16
